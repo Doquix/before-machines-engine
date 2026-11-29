@@ -247,8 +247,9 @@ def s2(t):
     u = ke(t, [(t0, 0.0), (t1, 1.0)])
     sc = lerp(4.0, 2.7, u); oy = lerp(760, 620, u)
     im = bg((250, 248, 244)); lay = new_layer(); pn = Pen(lay, cam=False)
-    farm_set(pn, 540, oy, sc, wide=True, white=1.0 - u)
-    flatten(im, lay); lamp_glow(im, 0.6 * u)
+    wf = ke(t, [(t0, 1.0), (on('ready') - 0.05, 0.0)], ease=lambda x: x * x * (3 - 2 * x))   # slow fade over the whole shot
+    farm_set(pn, 540, oy, sc, wide=True, white=wf)
+    flatten(im, lay); lamp_glow(im, 0.6 * (1 - wf))
     qbox('subject', 540 - 110 * sc, oy - 30, 540 + 110 * sc, 1300); qbox('key', 540 - 110 * sc, oy - 20, 540 + 110 * sc, oy + 30 * sc)
     return im
 
