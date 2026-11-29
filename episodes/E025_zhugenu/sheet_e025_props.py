@@ -24,7 +24,7 @@ for i, (a, b, st) in enumerate(lab):
 
 # row 2: carry and action poses (Keeper)
 pn.text(540, 556, '2  KEEPER: CARRY, PUSH, PULL, SHOOT', 28, INK, 'Black')
-pn.text(540, 588, 'butt at his left hip, right hand on the stock, left hand on the lever', 20, MUTED, 'Bold')
+pn.text(540, 588, 'butt at his right hip, right hand on the butt grip, left hand on the lever', 20, MUTED, 'Bold')
 GY = 960; K = 1.25; xs = [150, 410, 670, 930]
 poses = [('CARRY', R.pose('idle', torso=2), dict(u=1.0, caught=True), 'neutral'),
          ('PUSH', R.pose('idle', torso=-4, thF=10, thB=-10), dict(u=1.0, caught=False), 'determined'),
@@ -32,7 +32,7 @@ poses = [('CARRY', R.pose('idle', torso=2), dict(u=1.0, caught=True), 'neutral')
          ('SHOOT', R.pose('idle', torso=3, thF=14, thB=-10), dict(u=0.0, caught=False, fly=58), 'determined')]
 for x, (nm, p, st, ex) in zip(xs, poses):
     st = dict(st); st['draw'] = zn.flat_draw(x, GY, K, FLAT)
-    zn.ming(pn, x, GY, K, -1, p=p, out='zn_keeper', expr=ex, xbow=st)
+    zn.ming(pn, x, GY, K, 1, p=p, out='zn_keeper', expr=ex, xbow=st)
     pn.text(x, GY + 34, nm, 24, INK, 'Black')
 
 # row 3: the others (every look different), and the scale bar
@@ -42,7 +42,7 @@ others = [('zn_scholar', 'SCHOLAR', 'worried', dict(u=1.0, caught=True)), ('zn_p
           ('zn_wife', 'HOUSEHOLD', 'determined', dict(u=1.0, caught=True, groove=False))]
 for i, (o, nm, ex, st) in enumerate(others):
     x = 160 + i * 300; st = dict(st); st['draw'] = zn.flat_draw(x, GY3, K, FLAT)
-    zn.ming(pn, x, GY3, K, -1, p=R.pose('idle', torso=3), out=o, expr=ex, xbow=st)
+    zn.ming(pn, x, GY3, K, 1, p=R.pose('idle', torso=3), out=o, expr=ex, xbow=st)
     pn.text(x, GY3 + 34, nm, 22, INK, 'Black')
 bx = 950; by = 1480
 pn.line([(bx - 77 * K, by), (bx + 77 * K, by)], INK, 3)

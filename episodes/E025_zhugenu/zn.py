@@ -74,84 +74,79 @@ def bolt_into(m, x0, y, z, L=40.0, r=0.8, poison=False):
         M._loft(m, [ring(x0 + L - 6.5, r * 1.45), ring(x0 + L - 1.5, r * 1.3)], 'glaze')
 
 # ---------------- the repeating crossbow ----------------
-PIV = (-37.0, 7.0); RLEV = 25.6
-A_PUSH = math.atan2(-12 - PIV[1], -20 - PIV[0]); A_PULL = math.atan2(-14 - PIV[1], -52 - PIV[0])
-MAG_L = 46.0; MAG_PIN = (4.0, -12.0); REST_X = 20.0
+# Lever hinged on the stock under the middle of the magazine's travel, pinned to the magazine's rear. The string notch
+# is at the REAR of the magazine's bottom guide, so the bolt that drops from the stack lies in the guide AHEAD of the
+# string; pushed forward, the magazine overhangs the bow (Payne-Gallwey figs 173 to 175; Selby, ATARN).
+PIV = (6.0, 6.0); MAG_L = 46.0; MAG_PIN = (4.0, -12.0); REST_X = 20.0
+_PA, _PB = (22.0, -12.0), (-10.0, -12.0)
+RLEV = math.hypot(_PA[0] - PIV[0], _PA[1] - PIV[1])
+A_PUSH = math.atan2(_PA[1] - PIV[1], _PA[0] - PIV[0]); A_PULL = math.atan2(_PB[1] - PIV[1], _PB[0] - PIV[0])
 
 def lever_state(u):
-    """u = 0 lever pulled fully back, 1 pushed fully forward. Returns pin, magazine frame (rear corner, angle) and the
-    x of the string notch."""
+    """u = 0 lever pulled fully back, 1 pushed fully forward. The magazine rides on the stock: its bottom stays on
+    the stock top, its rear follows the pin (rising a little mid stroke, so the box rocks)."""
     a = lerp(A_PULL, A_PUSH, u)
     pin = (PIV[0] + RLEV * math.cos(a), PIV[1] + RLEV * math.sin(a))
-    lo, hi = -0.6, 0.6
-    f = lambda ph: -MAG_L * math.sin(ph) + MAG_PIN[0] * math.sin(ph) + MAG_PIN[1] * math.cos(ph) - pin[1]
-    for _ in range(40):
-        mid = (lo + hi) / 2
-        if (f(lo) > 0) == (f(mid) > 0): lo = mid
-        else: hi = mid
-    ph = (lo + hi) / 2
+    # magazine angle: rear corner lifted by (pin.y - nominal), front bottom stays on the stock
+    lift = -12.0 - pin[1]
+    ph = math.asin(clamp(lift / MAG_L, -0.5, 0.5))
     rx = pin[0] - (MAG_PIN[0] * math.cos(ph) - MAG_PIN[1] * math.sin(ph))
-    ry = -MAG_L * math.sin(ph)
-    notch = rx + MAG_L * math.cos(ph) - 2.0
+    ry = -lift
+    notch = rx + 2.0
     return dict(pin=pin, ang=a, rear=(rx, ry), ph=ph, notch=notch)
 
-def zhugenu_mesh(u=1.0, caught=True, groove=False, nmag=9, cut=False, poison=False, bolt_fly=None):
+def zhugenu_mesh(u=1.0, caught=True, groove=False, nmag=9, cut=False, poison=False, bolt_fly=None, stack_dy=0.0):
     """Ming repeating crossbow (BM-P071), about 60 cm long (Mandarin Mansion example 60.5 cm, bow 44 cm).
-    Object space: +X toward the target, Y down, Z across. Origin on the top of the stock under the magazine front.
-    caught: string held in the magazine notch (follows the lever); otherwise it rests on the braced bow.
-    groove: a bolt lying in the groove in front of the string. nmag: bolts left in the magazine stack.
-    cut: leave off the near magazine wall to show the stack. Hooks in ZHOOKS."""
+    Object space: +X toward the target, Y down, Z across. Origin on the top of the stock.
+    caught: string held in the notch at the magazine's rear (follows the lever); otherwise it rests on the braced bow.
+    groove: a bolt lying in the magazine's bottom guide ahead of the string. nmag: bolts in the stack above it.
+    stack_dy: extra offset of the stack (negative = higher), to animate the next bolt dropping. cut: leave off the
+    near wall. bolt_fly: nock x of a bolt that has left. Hooks in m.hooks."""
     m = M.Mesh(); st = lever_state(u)
     sx = st['notch'] if caught else REST_X
     sx = min(sx, REST_X)
-    d = clamp((REST_X - sx) / 30.0)
+    d = clamp((REST_X - sx) / 32.0)
     # stock: straight bar, curved butt grip at the rear (Horniman NN1035: "arched handle")
     prof = [(36, 0), (-50, 0), (-55, 2.5), (-59, 9), (-60.5, 17), (-57, 21.5), (-53, 18), (-50.5, 11), (-45, 7.4), (36, 7.4)]
     extrude(m, prof, -3.0, 3.0, 'zwood')
-    m.line([(-12, -0.06, 0), (36, -0.06, 0)], shade((150, 104, 62), .45), 1.0, normal=(0, -1, 0), ink=False)      # bolt groove
-    for xg in (-30, -18):   # grain on the side
+    m.line([(-14, -0.06, 0), (36, -0.06, 0)], shade((150, 104, 62), .45), 1.0, normal=(0, -1, 0), ink=False)      # string trough
+    for xg in (-40, -22):
         m.line([(xg, 3.2, -3.05), (xg + 30, 2.6, -3.05)], shade((150, 104, 62), .25), 0.5, normal=(0, 0, -1), ink=False)
-    # bow (prod): horn and bamboo laminate through a mortise in the stock front, lashed with cord
+    # bow (prod) through a mortise in the stock front, lashed with cord; it passes UNDER the magazine
     secs = []
     for i in range(17):
         zz = -1 + 2 * i / 16; az = abs(zz)
         bx = 28 - (8 + 6 * d) * az ** 1.6 + (2.2 * max(0, az - 0.86) / 0.14 if az > 0.86 else 0)
         z = zz * (34 - 3 * d); th = 5.0 - 2.4 * az; hh = 6.0 - 2.6 * az
-        secs.append([(bx - th / 2, 0.6, z), (bx + th / 2, 0.6, z), (bx + th / 2, 0.6 + hh, z), (bx - th / 2, 0.6 + hh, z)])
+        secs.append([(bx - th / 2, 1.0, z), (bx + th / 2, 1.0, z), (bx + th / 2, 1.0 + hh, z), (bx - th / 2, 1.0 + hh, z)])
     M._loft(m, secs, 'horn')
-    tipL, tipR = secs[0], secs[-1]
-    tl = (tipL[0][0], 2.4, tipL[0][2]); tr = (tipR[0][0], 2.4, tipR[0][2])
-    for xb in (23.5, 25.3, 30.9, 32.7):     # cord lashing round the stock either side of the bow
-        box(m, xb, -0.5, -3.4, xb + 1.2, 7.9, 3.4, 'cord')
-    # magazine on its pin: rear corner (rx, ry), angle ph
+    tl = (secs[0][0][0], 3.0, secs[0][0][2]); tr = (secs[-1][0][0], 3.0, secs[-1][0][2])
+    for xb in (23.0, 31.8):
+        box(m, xb, 0.4, -3.4, xb + 1.3, 7.9, 3.4, 'cord')
     rx, ry = st['rear']; ph = st['ph']
     def mg(x, y): return (rx + x * math.cos(ph) - y * math.sin(ph), ry + x * math.sin(ph) + y * math.cos(ph))
     def mbox(x0, y0, x1, y1, z0, z1, mat):
-        P = [mg(x0, y0), mg(x1, y0), mg(x1, y1), mg(x0, y1)]
-        extrude(m, P, z0, z1, mat)
-    mbox(0, -24, MAG_L, -1.2, 2.0, 3.6, 'zwood_l')                       # far wall
-    if not cut: mbox(0, -24, MAG_L, -1.2, -3.6, -2.0, 'zwood_l')         # near wall
-    mbox(MAG_L - 1.6, -24, MAG_L, -12, -2.0, 2.0, 'zwood_l')             # front plate (upper half; heads show below)
-    mbox(0, -24, 1.8, 0, -2.0, 2.0, 'zwood_l')                            # rear plate
-    for xx in (8, MAG_L - 7):                                             # iron bands round the box
-        P = [mg(xx, -24.3), mg(xx + 2.2, -24.3), mg(xx + 2.2, -1.0), mg(xx, -1.0)]
-        extrude(m, P, -3.9, 3.9, 'ziron')
-    # bolts in the stack (lying along the magazine, points at the front)
-    for i in range(nmag):
-        yb = -2.4 - i * 2.0
-        p0 = mg(4, yb); p1 = mg(4 + 40, yb)
+        extrude(m, [mg(x0, y0), mg(x1, y0), mg(x1, y1), mg(x0, y1)], z0, z1, mat)
+    mbox(0, -24, MAG_L, -0.4, 2.0, 3.6, 'zwood_l')
+    if not cut: mbox(0, -24, MAG_L, -0.4, -3.6, -2.0, 'zwood_l')
+    mbox(MAG_L - 1.6, -24, MAG_L, -5.5, -2.0, 2.0, 'zwood_l')          # front plate (the guide mouth stays open)
+    mbox(0, -24, 1.8, -3.0, -2.0, 2.0, 'zwood_l')                       # rear plate (string passes under it)
+    for xx in (8, MAG_L - 7):
+        extrude(m, [mg(xx, -24.3), mg(xx + 2.2, -24.3), mg(xx + 2.2, -0.2), mg(xx, -0.2)], -3.9, 3.9, 'ziron')
+    for i in range(nmag):        # the stack, points forward, above the guide
+        yb = -3.4 - i * 2.0 + stack_dy
+        p0 = mg(4, yb)
         if cut or i == nmag - 1:
             bolt_into(m, p0[0], p0[1], 0.0, L=40.5, poison=poison)
         else:
-            hd = mg(MAG_L + 0.4, yb)      # only the iron point shows at the front opening
+            hd = mg(MAG_L + 0.4, yb)
             m.dot((hd[0], hd[1], 0.0), 0.9, 'ziron', (1, 0, 0))
-    # bolt in the groove, nock on the string
-    if groove:
-        bolt_into(m, sx + 0.5, -0.9, 0.0, L=40.5, poison=poison)
+    if groove:                   # bolt in the guide, nock against the string
+        g0 = mg(0, -1.3)
+        bolt_into(m, sx + 1.0, g0[1], 0.0, L=40.5, poison=poison)
     if bolt_fly is not None:
-        bolt_into(m, bolt_fly, -0.9, 0.0, L=40.5, poison=poison)
-    # lever: two side bars hinged low on the stock, pinned to the magazine, crossbar handle beyond the pin
-    a = st['ang']; L1 = 58.0
+        bolt_into(m, bolt_fly, -1.3, 0.0, L=40.5, poison=poison)
+    a = st['ang']; L1 = 50.0
     hx, hy = PIV[0] + L1 * math.cos(a), PIV[1] + L1 * math.sin(a)
     for zs in (-4.6, 4.6):
         nx, ny = -math.sin(a) * 1.4, math.cos(a) * 1.4
@@ -160,27 +155,26 @@ def zhugenu_mesh(u=1.0, caught=True, groove=False, nmag=9, cut=False, poison=Fal
         m.dot((PIV[0], PIV[1], zs * 1.17), 1.1, 'ziron', (0, 0, math.copysign(1, zs)))
         m.dot((st['pin'][0], st['pin'][1], zs * 1.17), 1.1, 'ziron', (0, 0, math.copysign(1, zs)))
     rod(m, (hx, hy, -6.2), (hx, hy, 6.2), 1.5, 'zwood_d')
-    # string: tips to the notch (or straight across at rest)
-    mid = (sx, 2.4 - 0.2, 0.0)
+    mid = (sx, -0.6, 0.0)
     m.line([tl, mid, tr], STRING, 1.3)
     m.done()
-    m.hooks = dict(grip=(6.0, 4.5, 0.0), handle=(hx, hy, 0.0), butt=(-58.0, 17.0, 0.0), string=mid, notch=st['notch'],
-                   muzzle=(36.0, -1.0, 0.0), mag_top=mg(MAG_L / 2, -24), mag_front=mg(MAG_L, -12))
+    m.hooks = dict(grip=(-54.0, 13.0, 0.0), handle=(hx, hy, 0.0), butt=(-58.0, 17.0, 0.0), string=mid, notch=st['notch'],
+                   muzzle=mg(MAG_L, -1.3) + (0.0,), mag_top=mg(MAG_L / 2, -24) + (0.0,), mag_front=mg(MAG_L, -12) + (0.0,), stock_under=(10.0, 7.4, 0.0))
     return m
 
 def xbow_cycle(t, t0, push=0.32, hold=0.10, pull=0.42):
-    """One lever cycle starting at t0 from the pulled back (just fired) state: push forward (catch the string),
-    short hold, pull back (draw, drop a bolt, fire at the end). Returns (u, caught, groove, fired)."""
-    if t < t0: return 0.0, False, True, False
+    """One lever cycle from the pulled back (just fired) state: push forward (catch the string), short hold, pull back
+    (draw, drop a bolt, fire at the end). Returns dict(u, caught, groove, fired_at)."""
+    if t < t0: return dict(u=0.0, caught=False, groove=False)
     p = t - t0
-    if p < push: return eio(p / push), False, False, False
+    if p < push: return dict(u=eio(p / push), caught=False, groove=False)
     p -= push
-    if p < hold: return 1.0, True, False, False
+    if p < hold: return dict(u=1.0, caught=True, groove=True)
     p -= hold
     if p < pull:
-        u = 1.0 - eio(p / pull)
-        return u, u > 0.02, u < 0.85, False
-    return 0.0, False, False, True
+        uu = 1.0 - eio(p / pull)
+        return dict(u=uu, caught=uu > 0.03, groove=uu > 0.03)
+    return dict(u=0.0, caught=False, groove=False)
 
 # ---------------- lever action rifle (hook) ----------------
 def rifle_mesh():
@@ -408,12 +402,11 @@ def _leg(pn, J, side, O, f):
     C.draw_part(pn, 'trouser_sh', J['knee' + side], J['foot' + side], f, O)
     C.draw_part(pn, 'cloth_shoe', J['foot' + side], None, f, O)
 
-def ming(pn, x, y, k, f=-1, p='idle', out='zn_keeper', expr='neutral', look=(0.7, 0), blink=0.0, t=0.0, shadow=True,
+def ming(pn, x, y, k, f=1, p='idle', out='zn_keeper', expr='neutral', look=(0.7, 0), blink=0.0, t=0.0, shadow=True,
          xbow=None, hands_in=None, held_fn=None, head_extra=None):
     """Ming figure on the cutout rig v2. xbow: dict(u, caught, groove, nmag, cut, poison, fly, draw) carried at the
-    waist, butt against the anatomical left hip (screen right when f = -1), pointing toward f; the anatomical RIGHT hand
-    (screen left arm) grips the stock under the magazine front, the anatomical LEFT hand (screen right arm) works the
-    lever handle (CARRY line BM-P071). xbow['draw'](pn, m, origin_local, yaw) paints the mesh (FLAT or world camera)."""
+    waist pointing toward f (use f = 1: fires screen right, butt at the anatomical RIGHT hip). The back arm (anatomical
+    right) holds the curved butt grip, the front arm (anatomical left) pumps the lever (CARRY line BM-P071). xbow['draw'](pn, m, origin_local, yaw) paints the mesh (FLAT or world camera)."""
     O = C.OUT2[out]
     if isinstance(p, str): p = R.POSES[p]
     p = dict(p); p['torso'] = p.get('torso', 0) + 1.0 * math.sin(t * 2.3 + x * 0.011)
@@ -423,7 +416,7 @@ def ming(pn, x, y, k, f=-1, p='idle', out='zn_keeper', expr='neutral', look=(0.7
     hands = {}; xm = None
     if xbow is not None:
         xm = zhugenu_mesh(xbow.get('u', 1.0), xbow.get('caught', True), xbow.get('groove', False), xbow.get('nmag', 9),
-                          xbow.get('cut', False), xbow.get('poison', False), xbow.get('fly'))
+                          xbow.get('cut', False), xbow.get('poison', False), xbow.get('fly'), xbow.get('stack_dy', 0.0))
         yaw = xbow.get('yaw', YAW); s_ = xbow.get('scale', 1.0)
         R3 = xrot(f, yaw, xbow.get('pitch', PITCH))
         pr = lambda P3: R3 @ np.array(P3, float) * s_
@@ -432,8 +425,8 @@ def ming(pn, x, y, k, f=-1, p='idle', out='zn_keeper', expr='neutral', look=(0.7
         ox = -f * 16 - b[0]; oy = J0['pelvis'][1] - 12 + xbow.get('dy', 0) - b[1]
         to_loc = lambda P3: (ox + pr(P3)[0], oy + pr(P3)[1])
         g = to_loc(xm.hooks['grip']); hd = to_loc(xm.hooks['handle'])
-        hands['F'] = (g[0], g[1] + 2)
-        hands['B'] = (hd[0], hd[1])
+        hands['B'] = (g[0], g[1])          # back arm (butt side) on the curved butt grip
+        hands['F'] = (hd[0], hd[1])        # front arm pumps the lever
         xbow['_origin'] = (ox, oy); xbow['_R'] = R3; xbow['_mesh'] = xm; xbow['_loc'] = to_loc
     if hands_in: hands.update(hands_in)
     J = R.joints(p, f, hands=hands or None)
