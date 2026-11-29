@@ -221,12 +221,17 @@ FARM_ARM = dict(skin=(240, 214, 186), cloth=(170, 76, 70), trim=(130, 50, 46))
 def bg(col):
     return Image.new('RGBA', (W, H), col + (255,))
 
+def white_fade(t):
+    """White backdrop to farmhouse: starts at 1.0 s inside shot 1 and runs slowly through shot 2."""
+    return ke(t, [(1.0, 1.0), (on('ready') - 0.05, 0.0)], ease=lambda x: x * x * (3 - 2 * x))
+
 def s1(t):
     sc = ke(t, [(0.0, 3.8), (on('hanging'), 4.0)])
     im = bg((250, 248, 244)); lay = new_layer(); pn = Pen(lay, cam=False)
-    pn.ell(540, 820, 470, 26, fill=(0, 0, 0, 22))
-    farm_set(pn, 540, 760, sc, white=1.0)
-    flatten(im, lay)
+    wf = white_fade(t)
+    farm_set(pn, 540, 760, sc, wide=True, white=wf)
+    if wf > 0.5: pn.ell(540, 820, 470, 26, fill=(0, 0, 0, int(22 * (wf - 0.5) * 2)))
+    flatten(im, lay); lamp_glow(im, 0.6 * (1 - wf))
     qbox('subject', 540 - 110 * sc, 740 - 10 * sc, 540 + 110 * sc, 760 + 22 * sc); qbox('key', 540 - 20 * sc, 760, 540 + 30 * sc, 760 + 18 * sc)
     return im
 
@@ -247,7 +252,7 @@ def s2(t):
     u = ke(t, [(t0, 0.0), (t1, 1.0)])
     sc = lerp(4.0, 2.7, u); oy = lerp(760, 620, u)
     im = bg((250, 248, 244)); lay = new_layer(); pn = Pen(lay, cam=False)
-    wf = ke(t, [(t0, 1.0), (on('ready') - 0.05, 0.0)], ease=lambda x: x * x * (3 - 2 * x))   # slow fade over the whole shot
+    wf = white_fade(t)
     farm_set(pn, 540, oy, sc, wide=True, white=wf)
     flatten(im, lay); lamp_glow(im, 0.6 * (1 - wf))
     qbox('subject', 540 - 110 * sc, oy - 30, 540 + 110 * sc, 1300); qbox('key', 540 - 110 * sc, oy - 20, 540 + 110 * sc, oy + 30 * sc)
