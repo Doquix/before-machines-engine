@@ -24,7 +24,7 @@ for i, (a, b, st) in enumerate(lab):
 
 # row 2: carry and action poses (Keeper)
 pn.text(540, 556, '2  KEEPER: CARRY, PUSH, PULL, SHOOT', 28, INK, 'Black')
-pn.text(540, 588, 'butt at his right hip, right hand on the butt grip, left hand on the lever', 20, MUTED, 'Bold')
+pn.text(540, 588, 'tail under his right forearm, right hand at the tail, left hand on the lever', 20, MUTED, 'Bold')
 GY = 960; K = 1.25; xs = [150, 410, 670, 930]
 poses = [('CARRY', R.pose('idle', torso=2), dict(u=1.0, caught=True), 'neutral'),
          ('PUSH', R.pose('idle', torso=-4, thF=10, thB=-10), dict(u=1.0, caught=False), 'determined'),

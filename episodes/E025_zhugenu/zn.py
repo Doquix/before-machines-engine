@@ -107,9 +107,12 @@ def zhugenu_mesh(u=1.0, caught=True, groove=False, nmag=9, cut=False, poison=Fal
     sx = min(sx, REST_X)
     d = clamp((REST_X - sx) / 32.0)
     # stock: straight bar, curved butt grip at the rear (Horniman NN1035: "arched handle")
-    prof = [(36, 0), (-50, 0), (-55, 2.5), (-59, 9), (-60.5, 17), (-57, 21.5), (-53, 18), (-50.5, 11), (-45, 7.4), (36, 7.4)]
+    # stock: deep under the magazine, then a long slim tail held in the hand, ending in a fork
+    # (Payne-Gallwey, The Crossbow, fig. 173 A and B)
+    prof = [(34, 0), (-16, 0), (-22, 1.6), (-60, 2.2), (-66, 0.6), (-68, 1.4), (-66, 3.4), (-68, 6.2), (-66, 7.0),
+            (-60, 5.8), (-22, 6.0), (-16, 8.6), (34, 8.6)]
     extrude(m, prof, -3.0, 3.0, 'zwood')
-    m.line([(-14, -0.06, 0), (36, -0.06, 0)], shade((150, 104, 62), .45), 1.0, normal=(0, -1, 0), ink=False)      # string trough
+    m.line([(-14, -0.06, 0), (34, -0.06, 0)], shade((150, 104, 62), .45), 1.0, normal=(0, -1, 0), ink=False)      # string trough
     for xg in (-40, -22):
         m.line([(xg, 3.2, -3.05), (xg + 30, 2.6, -3.05)], shade((150, 104, 62), .25), 0.5, normal=(0, 0, -1), ink=False)
     # bow (prod) through a mortise in the stock front, lashed with cord; it passes UNDER the magazine
@@ -146,7 +149,7 @@ def zhugenu_mesh(u=1.0, caught=True, groove=False, nmag=9, cut=False, poison=Fal
         bolt_into(m, sx + 1.0, g0[1], 0.0, L=40.5, poison=poison)
     if bolt_fly is not None:
         bolt_into(m, bolt_fly, -1.3, 0.0, L=40.5, poison=poison)
-    a = st['ang']; L1 = 50.0
+    a = st['ang']; L1 = 56.0
     hx, hy = PIV[0] + L1 * math.cos(a), PIV[1] + L1 * math.sin(a)
     for zs in (-4.6, 4.6):
         nx, ny = -math.sin(a) * 1.4, math.cos(a) * 1.4
@@ -158,7 +161,7 @@ def zhugenu_mesh(u=1.0, caught=True, groove=False, nmag=9, cut=False, poison=Fal
     mid = (sx, -0.6, 0.0)
     m.line([tl, mid, tr], STRING, 1.3)
     m.done()
-    m.hooks = dict(grip=(-54.0, 13.0, 0.0), handle=(hx, hy, 0.0), butt=(-58.0, 17.0, 0.0), string=mid, notch=st['notch'],
+    m.hooks = dict(grip=(-56.0, 4.0, 0.0), handle=(hx, hy, 0.0), butt=(-40.0, 4.0, 0.0), string=mid, notch=st['notch'],
                    muzzle=mg(MAG_L, -1.3) + (0.0,), mag_top=mg(MAG_L / 2, -24) + (0.0,), mag_front=mg(MAG_L, -12) + (0.0,), stock_under=(10.0, 7.4, 0.0))
     return m
 
