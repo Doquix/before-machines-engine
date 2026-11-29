@@ -223,7 +223,7 @@ def bg(col):
 
 def white_fade(t):
     """White backdrop to farmhouse: starts at 1.0 s inside shot 1 and runs slowly through shot 2."""
-    return ke(t, [(1.0, 1.0), (on('ready') - 0.05, 0.0)], ease=lambda x: x * x * (3 - 2 * x))
+    return 1.0 - ke(t, [(0.6, 0.0), (on('ready') - 0.05, 1.0)], ease=lambda x: x ** 2.2)   # farmhouse emerges slowly, then settles
 
 def s1(t):
     sc = ke(t, [(0.0, 3.8), (on('hanging'), 4.0)])
