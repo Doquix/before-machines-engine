@@ -245,11 +245,11 @@ def lamp_glow(im, a):
 
 def s2(t):
     im = bg(PLANK); lay = new_layer(); pn = Pen(lay, cam=False)
-    sc_ = ke(t, [(on('hanging'), 1.05), (on('ready'), 1.12)])
-    farm_set(pn, 600, 520, sc_, wide=True, lamp=1.0 + 0.08 * math.sin(t * 9))
-    EM.look(pn, 600 - 120 * sc_, 520 - 40 * sc_, 600 + 200 * sc_, 520 + 50 * sc_, EM.pop_env(t, on('farmhouse') - 0.05, hold=0.9))
+    sc_ = ke(t, [(on('hanging'), 1.9), (on('ready'), 2.05)])
+    farm_set(pn, 470, 640, sc_, wide=True, lamp=1.0 + 0.08 * math.sin(t * 9))
+    EM.look(pn, 470 - 40 * sc_, 640 - 30 * sc_, 470 + 180 * sc_, 640 + 40 * sc_, EM.pop_env(t, on('farmhouse') - 0.05, hold=0.9))
     flatten(im, lay); lamp_glow(im, 0.6)
-    qbox('subject', 600 - 200, 480, 600 + 260, 1300); qbox('key', 600 - 130, 470, 600 + 230, 580)
+    qbox('subject', 100, 560, 1000, 1300); qbox('key', 390, 580, 830, 720)
     return im
 
 def s3(t):
@@ -342,7 +342,7 @@ def s6(t):
 S7 = courtyard(0.0, 3)
 K7 = Person(S7, 0, 900, 'zn_keeper', 1, expr='determined', xbow=dict(u=1.0, caught=True, groove=True))
 def s7(t):
-    cam = frame_cam(0, 900, -275, -55, 300, 1240, hy=820, sx=600)
+    cam = frame_cam(30, 900, -175, -40, 420, 1180, hy=820, sx=540)
     jig = 0.12 * math.sin(clamp((t - on('worked')) / 0.6) * math.pi)
     K7.kw['xbow'] = dict(u=1.0 - jig, caught=True, groove=True)
     im = S7.render(cam).convert('RGBA')
@@ -350,7 +350,7 @@ def s7(t):
     hx, hy = K7.store['handle']; s_ = EM.pop_env(t, on('lever', 2) - 0.05, hold=1.0)
     EM.look(pn, hx - 70, hy - 70, hx + 70, hy + 70, s_)
     flatten(im, lay)
-    qbox('subject', *K7.store['fig']); qbox('key', hx - 70, hy - 70, hx + 70, hy + 70)
+    qbox('subject', *K7.store['xbow']); qbox('key', hx - 70, hy - 70, hx + 70, hy + 70)
     return im
 
 def s8(t):
@@ -358,7 +358,7 @@ def s8(t):
     caught = t >= on('caught') - 0.05
     im = parch_bg(); lay = new_layer(); pn = Pen(lay, cam=False)
     table_floor(pn, 1150)
-    m, to = xb_insert(pn, 470, 960, 6.6, yaw=0.08, pitch=-0.1, u=u, caught=caught, groove=caught, nmag=8)
+    m, to = xb_insert(pn, 470, 960, 11.0, yaw=0.08, pitch=-0.1, u=u, caught=caught, groove=caught, nmag=8)
     st = zn.lever_state(u); nx = to((st['notch'], -0.6, 0))
     PR.tag(pn, nx[0] - 40, nx[1] - 300, 'NOTCH', 46, t=P(t, on('caught'), 0.3), rot_=-4)
     if t >= on('caught'): pn.line([(nx[0] - 40, nx[1] - 260), (nx[0], nx[1] - 30)], INK, 6)
@@ -372,9 +372,9 @@ def s9(t):
     u = ke(t, [(on('pull') + 0.05, 1.0), (on('stretched') + 0.5, 0.3)])
     K9.kw['xbow'] = dict(u=u, caught=True, groove=True)
     K9.kw['p'] = R.pose('idle', torso=lerp(-2, 4, 1 - u), thF=10, thB=-8)
-    cam = frame_cam(0, 900, -275, -55, 300, 1240, hy=820, sx=540)
+    cam = frame_cam(30, 900, -175, -40, 420, 1180, hy=820, sx=540)
     im = S9.render(cam).convert('RGBA')
-    qbox('subject', *K9.store['fig']); qbox('key', *K9.store['xbow'])
+    qbox('subject', *K9.store['xbow']); qbox('key', *K9.store['xbow'])
     return im
 
 def s10(t):
@@ -387,8 +387,9 @@ def s10(t):
     cxo = -(rx + 22) * 16
     m, to = xb_insert(pn, 540 + cxo, 900, 16.0, yaw=0.05, pitch=-0.06, u=u, caught=True, groove=t >= td + 0.16, nmag=9 if t < td + 0.16 else 8,
                       cut=True, stack_dy=dy if t < td + 0.16 else 0.0)
-    if td <= t < td + 0.2:
-        FX_dust(pn, 540, 900, (t - td) / 0.2)
+    if td - 0.05 <= t < td + 0.25:
+        for i in range(4): pn.line([(300 + i * 140, 700), (300 + i * 140, 840)], (255, 252, 244, 200), 6)
+    EM.look(pn, 150, 780, 930, 960, EM.pop_env(t, td + 0.15, hold=0.9))
     flatten(im, lay)
     qbox('subject', 140, 520, 940, 1000); qbox('key', 200, 760, 880, 960)
     return im
@@ -408,10 +409,10 @@ def s11(t):
     cam = W25.Cam3(hx * 2, -175 + hy, -400, 0.0, 2600, 860)
     im = S11.render(cam).convert('RGBA')
     lay = new_layer(); pn = Pen(lay, cam=False)
-    m, to = xb_insert(pn, 540 + hx, 1180 + hy, 8.0, yaw=-1.25, pitch=-0.35, u=u, caught=True, groove=True, nmag=8)
+    m, to = xb_insert(pn, 540 + hx, 1100 + hy, 10.0, yaw=1.45, pitch=0.0, u=u, caught=True, groove=True, nmag=8)
     # the hands: lever hand on the handle, other on the butt grip (inserts of the same arms)
     O = C.OUT2['zn_keeper']; h = to(m.hooks['handle'])
-    forearm_in(pn, h[0], h[1], 4.4, math.radians(-150), O, 1.0)
+    forearm_in(pn, h[0], h[1], 5.0, math.radians(-200), O, 1.0)
     flatten(im, lay)
     qbox('subject', 300, 700, 800, 1250); qbox('key', h[0] - 80, h[1] - 80, h[0] + 80, h[1] + 80)
     return im
@@ -447,10 +448,10 @@ S11.card(0, 1700, lambda pn, sx, sy, k: None)
 def s13(t):
     im = parch_bg(); lay = new_layer(); pn = Pen(lay, cam=False)
     table_floor(pn, 1180)
-    m, to = xb_insert(pn, 560, 820, 8.2, yaw=0.25, pitch=0.75, u=1.0, caught=True, groove=True, nmag=8)
+    m, to = xb_insert(pn, 600, 820, 8.2, yaw=0.25, pitch=0.75, u=1.0, caught=True, groove=True, nmag=8)
     p = to(m.hooks['stock_under'])
     s_ = EM.pop_env(t, on('trigger') - 0.1, hold=1.2)
-    EM.missing(pn, p[0], p[1] + 30, 80, s_, t=t)
+    EM.missing(pn, p[0], p[1] + 30, 120, s_, t=t, width=10.0)
     flatten(im, lay)
     qbox('subject', 120, 520, 1000, 1100); qbox('key', p[0] - 90, p[1] - 60, p[0] + 90, p[1] + 120)
     return im
@@ -476,6 +477,17 @@ def s14(t):
     u = ke(t, [(t0 + 0.2, 0.0), (on('seconds') + 0.3, 1.0)])
     cam = frame_cam(0, 900, lerp(-300, -282, u), lerp(10, -72, u), lerp(470, 400, u), 1300, hy=lerp(160, 520, u), sx=lerp(430, 470, u))
     im = S14.render(cam).convert('RGBA')
+    lay = new_layer(); pn = Pen(lay, cam=False)
+    ax0, ax1, ay = 120, 960, 250
+    pn.rect(ax0 - 30, ay - 120, ax1 + 30, ay + 90, fill=(255, 252, 244, 230), outline=INK, width=4, r=16)
+    pn.line([(ax0, ay), (ax1, ay)], INK, 6)
+    for sec in (0, 5, 10, 15, 20):
+        x = ax0 + (ax1 - ax0) * sec / 20; pn.line([(x, ay - 12), (x, ay + 12)], INK, 4); pn.text(x, ay + 48, f'{sec} S', 40, INK, 'Black')
+    nb = int(10 * clamp((t - t0 - 0.2) / (on('seconds') - t0 - 0.2)) + 1e-6)
+    for i in range(nb):
+        x = ax0 + (ax1 - ax0) * (i + 1) * 1.75 / 20
+        pn.line([(x - 30, ay - 70), (x + 6, ay - 30)], (206, 178, 116), 8); pn.circ(x + 6, ay - 30, 7, fill=INK)
+    flatten(im, lay)
     qbox('subject', *K14.store['fig'] if u < 0.5 else K14.store['xbow']); qbox('key', *K14.store['xbow'])
     return im
 
@@ -507,7 +519,12 @@ def mark_card(dist):
     def draw(pn, sx, sy, k):
         pn.rect(sx - 4 * k, sy - 120 * k, sx + 4 * k, sy, fill=(250, 246, 236), outline=INK, width=2 * k)
     return draw
-for dm in (10, 20, 30, 40, 50, 60, 70): S16.card(dm * 154.0, 1500, mark_card(dm))
+for dm in (10, 20, 30, 40, 50, 60): S16.card(dm * 154.0, 1500, mark_card(dm))
+def flag70(pn, sx, sy, k):
+    pn.rect(sx - 8 * k, sy - 420 * k, sx + 8 * k, sy, fill=(250, 246, 236), outline=INK, width=3 * k)
+    pn.rect(sx, sy - 420 * k, sx + 260 * k, sy - 280 * k, fill=EM.RED, outline=INK, width=3 * k)
+    pn.text(sx + 130 * k, sy - 350 * k, '70 M', 110 * k, WHITE, 'Black')
+S16.card(M70, 1500, flag70)
 def s16(t):
     t0 = on('with'); tl = on('meters')
     p = clamp((t - t0 - 0.1) / (tl - t0 - 0.1))
@@ -518,9 +535,10 @@ def s16(t):
     lay = new_layer(); pn = Pen(lay, cam=False)
     pb = cam.proj(bxw, min(byw, -4), 1500)
     if pb and p < 1.0:
-        pn.line([(pb[0] - 70, pb[1] + 4), (pb[0], pb[1])], (250, 246, 236), 5); pn.circ(pb[0], pb[1], 5, fill=INK)
+        pn.line([(pb[0] - 160, pb[1] + 8), (pb[0], pb[1])], INK, 11); pn.line([(pb[0] - 160, pb[1] + 8), (pb[0], pb[1])], (250, 246, 236), 6); pn.circ(pb[0], pb[1], 9, fill=INK)
+        for i in range(4): pn.line([(pb[0] - 420 - 40 * i, pb[1] + 10 + i * 12), (pb[0] - 220 - 30 * i, pb[1] + 6 + i * 12)], (255, 252, 244, 170), 4)
     elif pb:
-        pn.line([(pb[0] - 26, pb[1] - 12), (pb[0], pb[1])], (250, 246, 236), 5)
+        pn.line([(pb[0] - 60, pb[1] - 26), (pb[0], pb[1])], INK, 11); pn.line([(pb[0] - 60, pb[1] - 26), (pb[0], pb[1])], (250, 246, 236), 6)
     # live scale bar on the ground: 0 at the Keeper to 70 m
     g0 = cam.proj(0, 0, 1500); g1 = cam.proj(M70 * min(1.0, p + 0.02), 0, 1500)
     if g0 and g1:
@@ -536,15 +554,15 @@ def s17(t):
     tp = on('poisoning')
     im = Image.new('RGBA', (W, H), (150, 112, 74, 255)); lay = new_layer(); pn = Pen(lay, cam=False)
     for i in range(10): pn.line([(i * 120 - 40, 0), (i * 120 - 40, H)], shade((150, 112, 74), .14), 3)
-    M.draw_mesh(pn, FLAT, zn.mesh('book'), (470, 640, 0), M.rot(0, math.pi / 2, 0.06), scale=12.0)
-    M.draw_mesh(pn, FLAT, zn.mesh('jar'), (800, 1060, 0), M.rot(0, math.pi / 2, 0), scale=10.0)
-    pn.circ(800, 1060, 22, fill=zn.POISON)                     # paste in the mouth
+    M.draw_mesh(pn, FLAT, zn.mesh('book'), (300, 330, 0), M.rot(0, math.pi / 2, 0.06), scale=9.0)
+    M.draw_mesh(pn, FLAT, zn.mesh('jar'), (540, 860, 0), M.rot(0, math.pi / 2, 0), scale=26.0)
+    pn.circ(540, 860, 62, fill=(24, 26, 20), outline=INK, width=4)                     # black paste in the mouth
     dip = ke(t, [(on('so', 2) + 0.2, 0.0), (tp, 1.0), (tp + 0.5, 0.75)])
     mb = M.Mesh(); zn.bolt_into(mb, -40.5, 0, 0, poison=t >= tp + 0.1); mb.done()
-    bx, by = lerp(1150, 830, dip), lerp(1240, 1080, dip)
-    M.draw_mesh(pn, FLAT, mb, (bx, by, 0), M.rot(0, 0, math.radians(-148)), scale=9.0)
+    bx, by = lerp(1000, 560, dip), lerp(560, 850, dip)
+    M.draw_mesh(pn, FLAT, mb, (bx, by, 0), M.rot(0, 0, math.radians(146)), scale=13.0)
     flatten(im, lay)
-    qbox('subject', 150, 300, 1000, 1200); qbox('key', 700, 960, 900, 1160)
+    qbox('subject', 300, 500, 1000, 1150); qbox('key', 420, 740, 760, 980)
     return im
 
 def s18(t):
@@ -605,7 +623,7 @@ def s22(t):
     u = ke(t, [(t0 + 0.05, 0.0), (on('home') + 0.15, 1.0)])
     # MS on her hands and the crossbow -> WS, high angle, alone under the gate
     st = (lerp(400, 1020, u)); sb = 1300
-    cam = frame_cam(-120 + 60 * u, 1300, lerp(-282, -300, u), lerp(-70, 10, u), lerp(400, 760, u), sb, hy=lerp(820, 300, u), sx=lerp(540, 380, u))
+    cam = frame_cam(-120 + 60 * u, 1300, lerp(-282, -300, u), lerp(-70, 10, u), lerp(400, 600, u), sb, hy=lerp(820, 300, u), sx=lerp(540, 380, u))
     im = S22.render(cam).convert('RGBA')
     qbox('subject', *K22.store['fig']); qbox('key', *K22.store['xbow'])
     return im
@@ -622,9 +640,9 @@ def s23(t):
     for y in (300, 900): pn.rect(-160, y, 160, y + 30, fill=(110, 52, 36), outline=INK, width=2.4)
     pn.pop()
     m = zn.zhugenu_mesh(1.0, True, False, 9)
-    M.draw_mesh(pn, FLAT, m, (470 + 40 * s, 700 - 6 * s, -10 * s), M.rot(-0.05, -0.1, 0), scale=s * 2.0)
+    M.draw_mesh(pn, FLAT, m, (470 + 30 * s, 700, -10 * s), M.rot(0, -0.08, 0), scale=s * 1.9)
     pn.push(470, 700, s)
-    for px, py in ((-20, 10), (90, 10)):
+    for px, py in ((-40, 18), (80, 18)):
         pn.rect(px - 7, py, px + 7, py + 16, fill=(120, 86, 54), outline=INK, width=2.5)
         pn.ell(px, py + 16, 9, 5, fill=(150, 112, 72), outline=INK, width=2.5)
     pn.pop()

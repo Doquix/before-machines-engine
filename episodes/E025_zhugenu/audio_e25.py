@@ -78,5 +78,5 @@ while tt < END - 1.2:
     add(mus, tt, pluck(NOTES[seq[i % len(seq)]]), 0.25); tt += 0.9; i += 1
 ve = np.sqrt(lp(vo ** 2, int(0.05 * SR))); ve /= ve.max()
 duck = lp(1 - 0.6 * np.clip(ve * 4, 0, 1), int(0.08 * SR))
-mix = vo + sfx * 0.55 + mus * duck * 0.55
+mix = vo + sfx * 0.55          # no background music (user rule from E025)
 sf.write(os.path.join(HERE, 'mix_raw.wav'), (mix / np.abs(mix).max() * 0.8).astype(np.float32), SR); print('ok', END)
