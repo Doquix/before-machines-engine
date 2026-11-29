@@ -24,12 +24,12 @@ for i, (a, b, st) in enumerate(lab):
 
 # row 2: carry and action poses (Keeper)
 pn.text(540, 556, '2  KEEPER: CARRY, PUSH, PULL, SHOOT', 28, INK, 'Black')
-pn.text(540, 588, 'tail under his right forearm, right hand at the tail, left hand on the lever', 20, MUTED, 'Bold')
+pn.text(540, 588, 'lunge to shoot, muzzle a little up (1843 Zhili training album); right hand at the tail, left on the lever', 20, MUTED, 'Bold')
 GY = 960; K = 1.25; xs = [150, 410, 670, 930]
 poses = [('CARRY', R.pose('idle', torso=2), dict(u=1.0, caught=True), 'neutral'),
          ('PUSH', R.pose('idle', torso=-4, thF=10, thB=-10), dict(u=1.0, caught=False), 'determined'),
          ('PULL', R.pose('idle', torso=5, thF=12, thB=-8), dict(u=0.35, caught=True, groove=True), 'determined'),
-         ('SHOOT', R.pose('idle', torso=3, thF=14, thB=-10), dict(u=0.0, caught=False, fly=58), 'determined')]
+         ('SHOOT', R.pose('brace', torso=8, head=-6, thF=40, shF=-8, thB=-32, shB=-12), dict(u=0.0, caught=False, fly=58, tilt=0.14), 'determined')]
 for x, (nm, p, st, ex) in zip(xs, poses):
     st = dict(st); st['draw'] = zn.flat_draw(x, GY, K, FLAT)
     zn.ming(pn, x, GY, K, 1, p=p, out='zn_keeper', expr=ex, xbow=st)

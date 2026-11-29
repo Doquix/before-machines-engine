@@ -421,7 +421,7 @@ def ming(pn, x, y, k, f=1, p='idle', out='zn_keeper', expr='neutral', look=(0.7,
         xm = zhugenu_mesh(xbow.get('u', 1.0), xbow.get('caught', True), xbow.get('groove', False), xbow.get('nmag', 9),
                           xbow.get('cut', False), xbow.get('poison', False), xbow.get('fly'), xbow.get('stack_dy', 0.0))
         yaw = xbow.get('yaw', YAW); s_ = xbow.get('scale', 1.0)
-        R3 = xrot(f, yaw, xbow.get('pitch', PITCH))
+        R3 = xrot(f, yaw, xbow.get('pitch', PITCH), xbow.get('tilt', 0.0))
         pr = lambda P3: R3 @ np.array(P3, float) * s_
         # object origin placed so the butt sits at the back hip, at belly height
         b = pr(xm.hooks['butt'])
@@ -467,10 +467,10 @@ L_HEAD = R.L['head']
 
 # ---------------- mesh painting helpers ----------------
 YAW = 0.62; PITCH = -0.42
-def xrot(f, yaw=YAW, pitch=PITCH):
+def xrot(f, yaw=YAW, pitch=PITCH, tilt=0.0):
     """Crossbow orientation in a front on figure: points toward f, turned yaw toward the camera, rolled so the
     magazine top and the bow read from slightly above."""
-    return M.rot((math.pi + yaw) if f == -1 else -yaw, pitch, 0)
+    return M.rot((math.pi + yaw) if f == -1 else -yaw, pitch, -tilt)
 
 def flat_draw(x, y, k, cam):
     """xbow['draw'] for parchment or sheet scenes: figure local (lx, ly) -> world (x + lx k, y + ly k, z)."""

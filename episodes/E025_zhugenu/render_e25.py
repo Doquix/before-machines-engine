@@ -469,8 +469,8 @@ def s14(t):
     fly = None
     dtf = (t - t0 - 1.22) % CYC if fired_n > 0 else 99
     if dtf < 0.25: fly = 40 + dtf * 900
-    K14.kw['xbow'] = dict(u=st['u'], caught=st['caught'], groove=st['groove'], nmag=9 - min(8, fired_n), fly=fly)
-    K14.kw['p'] = R.pose('idle', torso=lerp(-2, 4, 1 - st['u']), thF=12, thB=-10)
+    K14.kw['xbow'] = dict(u=st['u'], caught=st['caught'], groove=st['groove'], nmag=9 - min(8, fired_n), fly=fly, tilt=0.14)
+    K14.kw['p'] = R.pose('brace', torso=lerp(4, 10, 1 - st['u']), head=-6, thF=40, shF=-8, thB=-32, shB=-12)
     u = ke(t, [(t0 + 0.2, 0.0), (on('seconds') + 0.3, 1.0)])
     cam = frame_cam(0, 900, lerp(-300, -282, u), lerp(10, -72, u), lerp(470, 400, u), 1300, hy=lerp(160, 520, u), sx=lerp(430, 470, u))
     im = S14.render(cam).convert('RGBA')
