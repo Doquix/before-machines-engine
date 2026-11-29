@@ -29,7 +29,7 @@ M.MAT.update({
     'walnut': dict(col=(112, 70, 40), two=True), 'blued': dict(col=(70, 74, 84), two=True),
     'brass': dict(col=(206, 164, 76), two=True), 'paper': dict(col=(238, 228, 200), two=True),
     'indigo': dict(col=(60, 74, 104), two=True), 'clay': dict(col=(150, 96, 62), two=True),
-    'glaze': dict(col=(92, 70, 48), two=True), 'peg': dict(col=(132, 92, 54), two=True), 'cord': dict(col=(196, 168, 112), two=True),
+    'glaze': dict(col=(92, 70, 48), two=True), 'poison': dict(col=(74, 40, 92), two=True), 'peg': dict(col=(132, 92, 54), two=True), 'cord': dict(col=(196, 168, 112), two=True),
 })
 STRING = (232, 222, 196); CORD = (196, 168, 112); POISON = (60, 74, 52)
 
@@ -71,7 +71,7 @@ def bolt_into(m, x0, y, z, L=40.0, r=0.8, poison=False):
     M._loft(m, [ring(x0, r), ring(x0 + L - 5, r)], 'bamboo')
     M._loft(m, [ring(x0 + L - 5, r * 1.25), ring(x0 + L - 2.5, r * 1.1), ring(x0 + L, 0.12)], 'ziron')
     if poison:
-        M._loft(m, [ring(x0 + L - 6.5, r * 1.45), ring(x0 + L - 1.5, r * 1.3)], 'glaze')
+        M._loft(m, [ring(x0 + L - 6.5, r * 1.45), ring(x0 + L - 1.5, r * 1.3)], 'poison')
 
 # ---------------- the repeating crossbow ----------------
 # Lever hinged on the stock under the middle of the magazine's travel, pinned to the magazine's rear. The string notch

@@ -569,14 +569,33 @@ def s17(t):
     for i in range(10): pn.line([(i * 120 - 40, 0), (i * 120 - 40, H)], shade((150, 112, 74), .14), 3)
     M.draw_mesh(pn, FLAT, zn.mesh('book'), (300, 330, 0), M.rot(0, math.pi / 2, 0.06), scale=9.0)
     M.draw_mesh(pn, FLAT, zn.mesh('jar'), (540, 860, 0), M.rot(0, math.pi / 2, 0), scale=26.0)
-    pn.circ(540, 860, 62, fill=(24, 26, 20), outline=INK, width=4)                     # black paste in the mouth
+    monkshood(pn, 700, 1180, 1.6)                                                       # aconite, the source of the poison
+    pn.circ(540, 860, 62, fill=(46, 28, 56), outline=INK, width=4)                     # dark aconite paste, purple cast
+    pn.ell(526, 846, 24, 12, fill=(120, 70, 150, 150))
     dip = ke(t, [(on('so', 2) + 0.2, 0.0), (tp, 1.0), (tp + 0.5, 0.75)])
     mb = M.Mesh(); zn.bolt_into(mb, -40.5, 0, 0, poison=t >= tp + 0.1); mb.done()
     bx, by = lerp(1000, 560, dip), lerp(560, 850, dip)
     M.draw_mesh(pn, FLAT, mb, (bx, by, 0), M.rot(0, 0, math.radians(146)), scale=13.0)
+    EM.danger(pn, 600, 820, 2.2, math.radians(-40), EM.pop_env(t, tp + 0.05, hold=0.9), t=t)   # RED = danger
     flatten(im, lay)
     qbox('subject', 300, 500, 1000, 1150); qbox('key', 420, 740, 760, 980)
     return im
+
+def monkshood(pn, x, y, k):
+    """A cut sprig of aconite (monkshood): stem, lobed leaves, hooded purple flowers (BM-P079)."""
+    pn.line([(x, y), (x + 260 * k, y - 180 * k)], (70, 110, 60), 9 * k)
+    for i, (u, sd) in enumerate(((0.15, 1), (0.3, -1), (0.45, 1))):
+        cx, cy = x + 260 * k * u, y - 180 * k * u
+        pts = [(cx + math.cos(a) * (40 + 18 * math.sin(a * 5)) * k, cy + sd * 30 * k + math.sin(a) * (30 + 12 * math.sin(a * 5)) * k)
+               for a in [j * 2 * math.pi / 20 for j in range(20)]]
+        pn.poly(pts, fill=(84, 126, 70), outline=INK, width=3 * k)
+    for i in range(5):
+        u = 0.62 + i * 0.09; cx, cy = x + 260 * k * u, y - 180 * k * u
+        for sd in (-1, 1):
+            fx, fy = cx + sd * 26 * k, cy - 6 * k
+            pn.poly([(fx - 16 * k, fy + 14 * k), (fx - 18 * k, fy - 8 * k), (fx - 6 * k, fy - 26 * k), (fx + 12 * k, fy - 20 * k),
+                     (fx + 16 * k, fy + 2 * k), (fx + 6 * k, fy + 14 * k)], fill=(104, 62, 150), outline=INK, width=3 * k)
+            pn.poly([(fx - 12 * k, fy - 6 * k), (fx - 4 * k, fy - 22 * k), (fx + 8 * k, fy - 16 * k)], fill=(138, 96, 186))
 
 def s18(t):
     tm = on('manual', 2)
