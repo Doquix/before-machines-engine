@@ -222,16 +222,26 @@ def bg(col):
     return Image.new('RGBA', (W, H), col + (255,))
 
 def white_fade(t):
-    """White backdrop to farmhouse: starts at 1.0 s inside shot 1 and runs slowly through shot 2."""
-    return 1.0 - ke(t, [(0.6, 0.0), (on('ready') - 0.05, 1.0)], ease=lambda x: x ** 2.2)   # farmhouse emerges slowly, then settles
+    """1 = rifle on white, 0 = farmhouse. A true cross dissolve from 1.0 s (inside shot 1) to "ready"."""
+    return ke(t, [(1.0, 1.0), (on('ready') - 0.05, 0.0)], ease=lambda x: x * x * (3 - 2 * x))
+
+def rifle_open(t, ox, oy, sc):
+    """Shots 1 and 2: the farmhouse picture and the white backdrop picture, blended (Image.blend), so it is a
+    real fade. Drawing a translucent white rect on the layer would REPLACE pixels, not blend (the E025 bug)."""
+    wf = white_fade(t)
+    room = bg(PLANK); lay = new_layer(); pn = Pen(lay, cam=False)
+    farm_set(pn, ox, oy, sc, wide=True)
+    flatten(room, lay); lamp_glow(room, 0.6)
+    if wf <= 0.001: return room
+    white = bg((250, 248, 244)); lw = new_layer(); pw = Pen(lw, cam=False)
+    pw.ell(ox, oy + 60 * sc / 4.0, 470 * sc / 4.0, 26, fill=(0, 0, 0, 22))
+    farm_set(pw, ox, oy, sc, white=1.0)
+    flatten(white, lw)
+    return Image.blend(room, white, wf)
 
 def s1(t):
     sc = ke(t, [(0.0, 3.8), (on('hanging'), 4.0)])
-    im = bg((250, 248, 244)); lay = new_layer(); pn = Pen(lay, cam=False)
-    wf = white_fade(t)
-    farm_set(pn, 540, 760, sc, wide=True, white=wf)
-    if wf > 0.5: pn.ell(540, 820, 470, 26, fill=(0, 0, 0, int(22 * (wf - 0.5) * 2)))
-    flatten(im, lay); lamp_glow(im, 0.6 * (1 - wf))
+    im = rifle_open(t, 540, 760, sc)
     qbox('subject', 540 - 110 * sc, 740 - 10 * sc, 540 + 110 * sc, 760 + 22 * sc); qbox('key', 540 - 20 * sc, 760, 540 + 30 * sc, 760 + 18 * sc)
     return im
 
@@ -251,10 +261,7 @@ def s2(t):
     t0, t1 = on('hanging'), on('farmhouse') + 0.4
     u = ke(t, [(t0, 0.0), (t1, 1.0)])
     sc = lerp(4.0, 2.7, u); oy = lerp(760, 620, u)
-    im = bg((250, 248, 244)); lay = new_layer(); pn = Pen(lay, cam=False)
-    wf = white_fade(t)
-    farm_set(pn, 540, oy, sc, wide=True, white=wf)
-    flatten(im, lay); lamp_glow(im, 0.6 * (1 - wf))
+    im = rifle_open(t, 540, oy, sc)
     qbox('subject', 540 - 110 * sc, oy - 30, 540 + 110 * sc, 1300); qbox('key', 540 - 110 * sc, oy - 20, 540 + 110 * sc, oy + 30 * sc)
     return im
 
