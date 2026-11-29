@@ -245,29 +245,31 @@ def lamp_glow(im, a):
 
 def s2(t):
     im = bg(PLANK); lay = new_layer(); pn = Pen(lay, cam=False)
-    farm_set(pn, 640, 560, 0.85, wide=True, lamp=1.0 + 0.08 * math.sin(t * 9))
+    sc_ = ke(t, [(on('hanging'), 1.05), (on('ready'), 1.12)])
+    farm_set(pn, 600, 520, sc_, wide=True, lamp=1.0 + 0.08 * math.sin(t * 9))
+    EM.look(pn, 600 - 120 * sc_, 520 - 40 * sc_, 600 + 200 * sc_, 520 + 50 * sc_, EM.pop_env(t, on('farmhouse') - 0.05, hold=0.9))
     flatten(im, lay); lamp_glow(im, 0.6)
-    qbox('subject', 640 - 190 * .85, 560 - 30, 640 + 190 * .85, 1300); qbox('key', 640 - 120, 540, 640 + 200, 580)
+    qbox('subject', 600 - 200, 480, 600 + 260, 1300); qbox('key', 600 - 130, 470, 600 + 230, 580)
     return im
 
 def s3(t):
-    s = 4.0; wx0, wy0 = 540 + (42 - 4) * 0.0, 0
+    s = 5.2; wx0, wy0 = 540 + (42 - 4) * 0.0, 0
     tg = on('grab')
     reach = ke(t, [(on('ready'), 0.0), (tg - 0.35, 1.0)], ease=eio)
     grip = 1.0 if t >= tg else 0.0
     lift = ke(t, [(tg + 0.05, 0.0), (tg + 0.45, 1.0)], ease=eio) if t >= tg else 0.0
     im = bg(PLANK); lay = new_layer(); pn = Pen(lay, cam=False)
-    ox, oy = 280, 760
+    ox, oy = 180, 760
     farm_set(pn, ox, oy, s, hand=dict(dx=0, dy=-14 * lift))
     # wrist of the stock (object x -4, mirrored) is at set x +46
     wx, wy = ox + 46 * s, oy + (4 - 14 * lift) * s
     hx = lerp(wx + 260, wx, reach); hy = lerp(wy + 380, wy + 8, reach)
-    forearm_in(pn, hx, hy, s * 0.9, math.radians(-28), FARM_ARM, grip)
+    forearm_in(pn, hx, hy, s * 1.25, math.radians(-28), FARM_ARM, grip)
     flatten(im, lay); lamp_glow(im, 0.7)
     fg = new_layer(); pf = Pen(fg, cam=False)                    # door jamb in the foreground, soft
     pf.rect(-20, -20, 120, H + 20, fill=(70, 46, 30)); pf.line([(120, -20), (120, H + 20)], INK, 6)
     fgs = fg.resize((W, H), Image.BOX).filter(ImageFilter.GaussianBlur(7)); im.alpha_composite(fgs)
-    qbox('subject', hx - 80, hy - 80, hx + 80, hy + 80); qbox('key', hx - 60, hy - 60, hx + 60, hy + 60)
+    qbox('subject', hx - 200, hy - 140, hx + 200, hy + 260); qbox('key', hx - 140, hy - 100, hx + 140, hy + 200)
     return im
 
 # shot 4: EWS Ming village at dusk
@@ -281,10 +283,10 @@ for i in range(14):
     S4.card(_r4.uniform(-4000, 4000), _r4.uniform(2600, 8000), W25.oak(S4, seed=i, size=_r4.uniform(1.0, 1.5)))
 S4.tufts(500, -4000, 4000, 900, 6000, (110, 116, 80), seed=4)
 def s4(t):
-    cam = W25.Cam3(0, -1500, -2600, 0, F=2600, horizon=700)
+    cam = W25.Cam3(0, -1500, ke(t, [(on('ming'), -2600), (on('crossbow'), -2300)]), 0, F=2600, horizon=700)
     im = S4.render(cam).convert('RGBA')
     lay = new_layer(); pn = Pen(lay, cam=False)
-    PR.tag(pn, 540, 330, '16TH TO 17TH C.', 46, t=P(t, on('ming') + 0.45, 0.3), rot_=-3)
+    PR.tag(pn, 540, 330, '16TH TO 17TH C.', 64, t=P(t, on('ming') + 0.45, 0.3), rot_=-3)
     flatten(im, lay)
     qbox('subject', 0, 560, W, 1000); qbox('key', 200, 600, 880, 900)
     return im
@@ -301,7 +303,7 @@ def gatepost(im, side=1, blur=8):
 def s5(t):
     u = ke(t, [(on('crossbow') + 0.15, 0.0), (on('same') + 0.2, 1.0)])
     # AS (knees up) pushing in to MS (waist up), subject on the left third, lead room toward the muzzle (screen right)
-    cam = frame_cam(0, 900, lerp(-290, -282, u), lerp(-37, -78, u), lerp(380, 400, u), 1300, hy=820, sx=lerp(400, 360, u))
+    cam = frame_cam(0, 900, lerp(-290, -282, u), lerp(-37, -60, u), lerp(380, 340, u), lerp(1300, 1220, u), hy=820, sx=lerp(400, 360, u))
     K5.kw['expr'] = 'proud' if t >= on('same') else 'neutral'
     im = S5.render(cam).convert('RGBA')
     gatepost(im, 1)
@@ -340,7 +342,7 @@ def s6(t):
 S7 = courtyard(0.0, 3)
 K7 = Person(S7, 0, 900, 'zn_keeper', 1, expr='determined', xbow=dict(u=1.0, caught=True, groove=True))
 def s7(t):
-    cam = frame_cam(0, 900, -282, -70, 400, 1300, hy=820, sx=620)
+    cam = frame_cam(0, 900, -275, -55, 300, 1240, hy=820, sx=600)
     jig = 0.12 * math.sin(clamp((t - on('worked')) / 0.6) * math.pi)
     K7.kw['xbow'] = dict(u=1.0 - jig, caught=True, groove=True)
     im = S7.render(cam).convert('RGBA')
@@ -348,7 +350,7 @@ def s7(t):
     hx, hy = K7.store['handle']; s_ = EM.pop_env(t, on('lever', 2) - 0.05, hold=1.0)
     EM.look(pn, hx - 70, hy - 70, hx + 70, hy + 70, s_)
     flatten(im, lay)
-    qbox('subject', *K7.store['xbow']); qbox('key', hx - 70, hy - 70, hx + 70, hy + 70)
+    qbox('subject', *K7.store['fig']); qbox('key', hx - 70, hy - 70, hx + 70, hy + 70)
     return im
 
 def s8(t):
@@ -370,9 +372,9 @@ def s9(t):
     u = ke(t, [(on('pull') + 0.05, 1.0), (on('stretched') + 0.5, 0.3)])
     K9.kw['xbow'] = dict(u=u, caught=True, groove=True)
     K9.kw['p'] = R.pose('idle', torso=lerp(-2, 4, 1 - u), thF=10, thB=-8)
-    cam = frame_cam(0, 900, -282, -70, 400, 1300, hy=820, sx=540)
+    cam = frame_cam(0, 900, -275, -55, 300, 1240, hy=820, sx=540)
     im = S9.render(cam).convert('RGBA')
-    qbox('subject', *K9.store['xbow']); qbox('key', *K9.store['xbow'])
+    qbox('subject', *K9.store['fig']); qbox('key', *K9.store['xbow'])
     return im
 
 def s10(t):
@@ -575,9 +577,9 @@ K20 = Person(S20, 0, 900, 'zn_palace', 1, expr='determined', xbow=dict(u=1.0, ca
 def s20(t):
     u = ke(t, [(on('or') + 0.15, 1.0), (on('woman') + 0.3, 0.35)])
     K20.kw['xbow'] = dict(u=u, caught=True, groove=True)
-    cam = frame_cam(0, 900, -282, -70, 400, 1300, hy=820, sx=620)
+    cam = frame_cam(0, 900, -275, -55, 300, 1240, hy=820, sx=600)
     im = S20.render(cam).convert('RGBA')
-    qbox('subject', *K20.store['xbow']); qbox('key', *K20.store['xbow'])
+    qbox('subject', *K20.store['fig']); qbox('key', *K20.store['xbow'])
     return im
 
 S21 = courtyard(0.0, 8, palace=True)
@@ -603,9 +605,9 @@ def s22(t):
     u = ke(t, [(t0 + 0.05, 0.0), (on('home') + 0.15, 1.0)])
     # MS on her hands and the crossbow -> WS, high angle, alone under the gate
     st = (lerp(400, 1020, u)); sb = 1300
-    cam = frame_cam(-120 + 60 * u, 1300, lerp(-282, -300, u), lerp(-70, 10, u), lerp(400, 1020, u), sb, hy=lerp(820, 260, u), sx=lerp(540, 380, u))
+    cam = frame_cam(-120 + 60 * u, 1300, lerp(-282, -300, u), lerp(-70, 10, u), lerp(400, 760, u), sb, hy=lerp(820, 300, u), sx=lerp(540, 380, u))
     im = S22.render(cam).convert('RGBA')
-    qbox('subject', *K22.store['fig'] if u > 0.5 else K22.store['xbow']); qbox('key', *K22.store['xbow'])
+    qbox('subject', *K22.store['fig']); qbox('key', *K22.store['xbow'])
     return im
 
 PLANK_M = (126, 98, 76)
