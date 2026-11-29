@@ -171,8 +171,9 @@ def courtyard(night=0.0, seed=2, palace=False):
 
 # ---------------- environments for the hook (painted farmhouse, drawn in set units) ----------------
 PLANK = (148, 104, 66); PLANK_D = (118, 80, 50)
-def farm_set(pn, ox, oy, s, rifle=True, lamp=1.0, hand=None, wide=False):
-    """Farmhouse wall: origin at the middle of the rifle. Door below the rifle, pegs under it."""
+def farm_set(pn, ox, oy, s, rifle=True, lamp=1.0, hand=None, wide=False, white=0.0):
+    """Farmhouse wall: origin at the middle of the rifle. Door below the rifle, two J hooks carry it: one under the
+    tube magazine near the muzzle, one under the stock. white (0..1) fades the room to a white backdrop."""
     pn.push(ox, oy, s)
     pn.rect(-1400, -1500, 1400, 1300, fill=PLANK)
     for i in range(-24, 25):
@@ -182,7 +183,6 @@ def farm_set(pn, ox, oy, s, rifle=True, lamp=1.0, hand=None, wide=False):
         for j in range(3):
             y0 = rnd.uniform(-1400, 1100)
             pn.line([(x + 14 + rnd.uniform(0, 20), y0), (x + 18 + rnd.uniform(0, 20), y0 + 220)], shade(PLANK, .12), 1.6)
-    # door frame and door
     pn.rect(-190, 120, 190, 1300, fill=(104, 70, 44), outline=INK, width=4)
     pn.rect(-160, 150, 160, 1300, fill=(132, 92, 58), outline=INK, width=3)
     for x in (-80, 0, 80): pn.line([(x, 150), (x, 1300)], shade((132, 92, 58), .2), 3)
@@ -190,21 +190,21 @@ def farm_set(pn, ox, oy, s, rifle=True, lamp=1.0, hand=None, wide=False):
     pn.circ(120, 640, 10, fill=(70, 70, 76), outline=INK, width=2)
     if wide:
         pn.rect(-1400, 1060, 1400, 1300, fill=(112, 82, 54)); pn.line([(-1400, 1060), (1400, 1060)], INK, 4)
-        pn.rect(-1100, 200, -620, 620, fill=(236, 168, 110), outline=INK, width=5)          # window, dusk outside
-        pn.rect(-1100, 470, -620, 620, fill=(120, 116, 96))
-        pn.line([(-860, 200), (-860, 620)], (104, 70, 44), 10); pn.line([(-1100, 410), (-620, 410)], (104, 70, 44), 10)
-        pn.rect(-1180, 760, -500, 800, fill=(120, 82, 50), outline=INK, width=4)             # table
-        for x in (-1150, -540): pn.rect(x, 800, x + 26, 1062, fill=(104, 70, 44), outline=INK, width=3)
-        pn.circ(-820, 650, 220, fill=(255, 210, 140, int(55 * lamp)))
-        pn.poly([(-850, 760), (-790, 760), (-800, 700), (-840, 700)], fill=(90, 90, 96), outline=INK, width=3)   # oil lamp
-        pn.ell(-820, 680, 26, 34, fill=(240, 236, 220, 200), outline=INK, width=2.5)
-        pn.ell(-820, 676, 6, 12, fill=(255, 200, 90))
+    dy = (hand or {}).get('dy', 0)
+    HOOKS = ((-80, 5.8), (80, 14.7))
+    for px, py in HOOKS:            # hook stems and back plates (behind the rifle)
+        pn.rect(px - 12, py - 22, px + 12, py + 22, fill=(120, 86, 54), outline=INK, width=2.5)
+        pn.rect(px - 5, py, px + 5, py + 6, fill=(96, 98, 104), outline=INK, width=2)
+    if white > 0: pn.rect(-3000, -3000, 3000, 3000, fill=(250, 248, 244, int(255 * white)))
+    pn.pop()
     if rifle:
-        M.draw_mesh(pn, FLAT, zn.mesh('rifle'), (ox + (42 + (hand or {}).get('dx', 0)) * s, oy + (hand or {}).get('dy', 0) * s, -10 * s),
-                    M.rot(math.pi, 0, 0), scale=s)
-    for px, py in ((-20, 6), (150, 12)):
-        pn.rect(px - 7, py, px + 7, py + 16, fill=(120, 86, 54), outline=INK, width=2.5)
-        pn.ell(px, py + 16, 9, 5, fill=(150, 112, 72), outline=INK, width=2.5)
+        M.draw_mesh(pn, FLAT, zn.mesh('rifle'), (ox + (42 + (hand or {}).get('dx', 0)) * s, oy + dy * s, -10 * s), M.rot(math.pi, 0, 0), scale=s)
+    pn.push(ox, oy, s)
+    a_ = int(255 * (1 - white))
+    if a_ > 4 and dy > -4:
+        for px, py in HOOKS:        # the hook's lip curls up in front of the rifle: it hangs, it does not float
+            pn.line([(px, py + 5), (px + 4, py + 7), (px + 9, py + 3), (px + 9, py - 5)], INK + (a_,), 5.5)
+            pn.line([(px, py + 5), (px + 4, py + 7), (px + 9, py + 3), (px + 9, py - 5)], (110, 112, 120, a_), 3)
     pn.pop()
 
 def forearm_in(pn, wx, wy, k, ang, O, grip=0.0):
@@ -222,13 +222,12 @@ def bg(col):
     return Image.new('RGBA', (W, H), col + (255,))
 
 def s1(t):
-    t0, t1 = 0.0, on('hanging')
-    s = ke(t, [(t0, 3.3), (t1, 3.8)])
-    im = bg(PLANK); lay = new_layer(); pn = Pen(lay, cam=False)
-    farm_set(pn, 470, 700, s)
+    sc = ke(t, [(0.0, 3.8), (on('hanging'), 4.0)])
+    im = bg((250, 248, 244)); lay = new_layer(); pn = Pen(lay, cam=False)
+    pn.ell(540, 820, 470, 26, fill=(0, 0, 0, 22))
+    farm_set(pn, 540, 760, sc, white=1.0)
     flatten(im, lay)
-    lamp_glow(im, 0.8)
-    qbox('subject', 540 - 150 * s, 680 - 20 * s, 540 + 70 * s, 700 + 22 * s); qbox('key', 540 - 30 * s, 700, 540 + 30 * s, 700 + 20 * s)
+    qbox('subject', 540 - 110 * sc, 740 - 10 * sc, 540 + 110 * sc, 760 + 22 * sc); qbox('key', 540 - 20 * sc, 760, 540 + 30 * sc, 760 + 18 * sc)
     return im
 
 LAMP = None
@@ -244,12 +243,13 @@ def lamp_glow(im, a):
     im.alpha_composite(vig)
 
 def s2(t):
-    im = bg(PLANK); lay = new_layer(); pn = Pen(lay, cam=False)
-    sc_ = ke(t, [(on('hanging'), 1.9), (on('ready'), 2.05)])
-    farm_set(pn, 470, 640, sc_, wide=True, lamp=1.0 + 0.08 * math.sin(t * 9))
-    EM.look(pn, 470 - 40 * sc_, 640 - 30 * sc_, 470 + 180 * sc_, 640 + 40 * sc_, EM.pop_env(t, on('farmhouse') - 0.05, hold=0.9))
-    flatten(im, lay); lamp_glow(im, 0.6)
-    qbox('subject', 100, 560, 1000, 1300); qbox('key', 390, 580, 830, 720)
+    t0, t1 = on('hanging'), on('farmhouse') + 0.4
+    u = ke(t, [(t0, 0.0), (t1, 1.0)])
+    sc = lerp(4.0, 2.7, u); oy = lerp(760, 620, u)
+    im = bg((250, 248, 244)); lay = new_layer(); pn = Pen(lay, cam=False)
+    farm_set(pn, 540, oy, sc, wide=True, white=1.0 - u)
+    flatten(im, lay); lamp_glow(im, 0.6 * u)
+    qbox('subject', 540 - 110 * sc, oy - 30, 540 + 110 * sc, 1300); qbox('key', 540 - 110 * sc, oy - 20, 540 + 110 * sc, oy + 30 * sc)
     return im
 
 def s3(t):
