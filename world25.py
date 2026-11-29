@@ -48,7 +48,7 @@ def haze(col, zr, sky, dist=16000.0, amt=0.85):
     return lerpc(col[:3], sky[:3], h) + ((col[3],) if len(col) > 3 else ())
 
 # depth bands: (name, near z, far z, blur radius in output px)
-BANDS = [('far', 7000, 1e9, 3.0), ('mid', 2600, 7000, 1.4), ('subject', 700, 2600, 0.0), ('fore', 1, 700, 7.0)]
+BANDS = [('far', 7000, 1e9, 3.0), ('mid', 2600, 7000, 1.4), ('subject', 700, 2600, 0.0), ('fore', 1, 700, 0.0)]   # no blur near the camera: close ups stay sharp (user rule from E025)
 
 class Scene:
     def __init__(s, sky_top=(150, 178, 206), sky_bot=(238, 224, 190)):

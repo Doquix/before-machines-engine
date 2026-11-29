@@ -281,7 +281,7 @@ def s3(t):
     flatten(im, lay); lamp_glow(im, 0.7)
     fg = new_layer(); pf = Pen(fg, cam=False)                    # door jamb in the foreground, soft
     pf.rect(-20, -20, 120, H + 20, fill=(70, 46, 30)); pf.line([(120, -20), (120, H + 20)], INK, 6)
-    fgs = fg.resize((W, H), Image.BOX).filter(ImageFilter.GaussianBlur(7)); im.alpha_composite(fgs)
+    fgs = fg.resize((W, H), Image.BOX); im.alpha_composite(fgs)
     qbox('subject', hx - 200, hy - 140, hx + 200, hy + 260); qbox('key', hx - 140, hy - 100, hx + 140, hy + 200)
     return im
 
@@ -311,7 +311,7 @@ def gatepost(im, side=1, blur=8):
     fg = new_layer(); pf = Pen(fg, cam=False)
     x0 = W - 150 if side == 1 else 0
     pf.rect(x0 - 10, -20, x0 + 170, H + 20, fill=(96, 54, 36)); pf.line([(x0 + (0 if side == 1 else 160), -20), (x0 + (0 if side == 1 else 160), H + 20)], INK, 6)
-    im.alpha_composite(fg.resize((W, H), Image.BOX).filter(ImageFilter.GaussianBlur(blur)))
+    im.alpha_composite(fg.resize((W, H), Image.BOX))
 
 def s5(t):
     u = ke(t, [(on('crossbow') + 0.15, 0.0), (on('same') + 0.2, 1.0)])
@@ -585,11 +585,10 @@ def s18(t):
     back = Image.new('RGBA', (W, H), (150, 112, 74, 255)); bl = new_layer(); pb = Pen(bl, cam=False)
     M.draw_mesh(pb, FLAT, zn.mesh('book'), (700, 760, 0), M.rot(0, math.pi / 2, 0.06), scale=14.0 * zoom)
     flatten(back, bl)
-    back = back.filter(ImageFilter.GaussianBlur(10 * (1 - u)))
     fl = new_layer(); pf = Pen(fl, cam=False)
     M.draw_mesh(pf, FLAT, zn.mesh('jar'), (160, 1180, 0), M.rot(0, math.pi / 2, 0), scale=18.0)
     pf.circ(160, 1180, 40, fill=zn.POISON)
-    fls = fl.resize((W, H), Image.BOX).filter(ImageFilter.GaussianBlur(10 * u + 0.01))
+    fls = fl.resize((W, H), Image.BOX)        # no focus blur in close ups (user rule from E025)
     back.alpha_composite(fls)
     qbox('subject', 200, 300, 1000, 1200); qbox('key', 250, 400, 700, 1000)
     return back
@@ -786,7 +785,7 @@ def frame(t):
     if t > END - 0.3:
         keep = CUR['qc']; CUR['t'] = 0.0; first = render_shot(0, 0.0); CUR['t'] = t; CUR['qc'] = keep
         im = Image.blend(im, first, clamp((t - (END - 0.3)) / 0.3))
-    cap_dark(im); captions(im, t)
+    captions(im, t)          # no shadow band behind captions (user rule from E025)
     return im.convert('RGB')
 
 def preview(a, b, out='/tmp/e25p'):
