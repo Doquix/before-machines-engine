@@ -240,9 +240,18 @@ def deck_cam_open(t):
     return W25.Cam3(lerp(near.x, far.x, u), lerp(near.y, far.y, u), lerp(near.z, far.z, u), 0, 3600, lerp(near.hy, far.hy, u))
 
 def s1(t):
-    if t < 1.0: return hook_white(t)
-    w = hook_white(t); d = deck_wide(t, deck_cam_open(1.0))
-    return Image.blend(w, d, sm((t - 1.0) / (on('and') - 1.0)))
+    """'He beat Rome twice': Pyrrhus in his horned helmet on the deck at dusk, two captured Roman shields at his feet,
+    cloak in the wind, push in that is already moving at frame 0 (ease out)."""
+    v = clamp(t / 1.57); u = 1 - (1 - v) ** 2
+    sc = sea_scene(1.0); deck_group(sc, 1.0, 'full', rope=False)
+    def shields(pn, sx, sy, k):
+        for i, (dx, yaw, rz) in enumerate(((-170, -0.35, 0.25), (165, 0.4, -0.2))):
+            M.draw_mesh(pn, FLAT, M.get('scutum'), (sx + dx * k, sy - 22 * k, 0), M.rot(yaw, 0.62, rz), scale=k * 0.8)
+    sc.card(0, 1230, shields)
+    Fig(sc, 0, 1300, 'pyrrhus26', -1, p=R.pose('idle', torso=-2, head=-6), expr='proud', wind=1.0, look=(-0.3, -0.2))
+    cam = frame_cam(0, 1300, lerp(-450, -430, u), lerp(30, -60, u), 110, 1270, hy=720)
+    im = sc.render(cam).convert('RGBA'); qbox('subject', 200, 110, 880, 1270)
+    return im
 
 def s2(t):
     im = deck_wide(t, deck_cam_open(t))
@@ -330,21 +339,47 @@ def s6(t):
     return im
 
 def s7(t):
-    """ECU on the horse's eye: the white shows and the pupil shrinks, the elephant mirrored in it (ECU 1 of 2)."""
+    """ECU on the horse's eye (ECU 1 of 2), drawn from horse anatomy: a large dark brown eye that is nearly all iris,
+    a horizontal oval pupil with the corpora nigra (dark granules) on its upper edge, the white of the eye showing at
+    the rear corner only in fear, long lashes on the upper lid, a bony orbital ridge above, tactile whiskers round the
+    eye, short coat with the hair running back, a lock of forelock in the corner. The elephant is mirrored in the
+    glossy cornea."""
     t0 = SHOTS[6][0]; u = sm((t - t0) / 0.3)
-    im = bg((120, 84, 56)); lay = new_layer(); pn = Pen(lay, cam=False)
+    COAT = (128, 86, 54); COAT_D = (102, 66, 40); COAT_L = (156, 110, 72)
+    im = bg(COAT); lay = new_layer(); pn = Pen(lay, cam=False)
     sc = 1.0 + 0.05 * sm((t - t0) / 0.8)
     pn.push(540, 760, sc)
-    for i in range(16): pn.line([(-640 + i * 84, -700), (-600 + i * 84 + 30 * math.sin(i), 700)], (104, 72, 48), 7)       # coat hair
-    pn.poly(PR.smooth([(-420, 30), (-200, -180 - 40 * u), (220, -200 - 40 * u), (430, -10), (220, 200), (-200, 190)]), fill=(64, 44, 30), outline=INK, width=10)
-    pn.poly(PR.smooth([(-380, 30), (-190, -150 - 40 * u), (200, -170 - 40 * u), (390, -10), (200, 170), (-190, 160)]), fill=lerpc((40, 28, 22), (240, 234, 222), u))
-    pr = lerp(150, 92, u)
-    pn.ell(20, 0, pr * 1.7, pr * 1.1, fill=(30, 20, 16), outline=INK, width=6)
-    pn.ell(20, 0, pr * 1.2, pr * 0.8, fill=(12, 8, 8))
-    pn.push(40, 30, 0.36); war_elephant(pn, 0, 240, 1.0, -1, trunk=0.7, ear=0.6, tower=True, mahout=False, crew_out=()); pn.pop()
-    pn.ell(-60, -60, 46, 24, fill=(250, 248, 240, 210))
-    pn.line([(-200, -180 - 40 * u), (220, -200 - 40 * u)], INK, 14)
-    for i in range(9): pn.line([(-300 + i * 70, -300), (-280 + i * 74, -380)], (90, 62, 40), 5)        # coarse hair above the lid
+    for i in range(60):           # short coat, hair lying back (toward screen left: the horse faces right)
+        rnd = random.Random(i); x = rnd.uniform(-620, 620); y = rnd.uniform(-760, 760)
+        pn.line([(x, y), (x - 34, y + 6)], COAT_D, 3)
+    # cheek and face contours: the head runs down toward the muzzle at lower right
+    pn.poly(PR.smooth([(-700, 420), (-200, 330), (300, 420), (700, 640), (700, 900), (-700, 900)]), fill=COAT_D)
+    pn.line(PR.smooth([(-700, 420), (-200, 330), (300, 420), (700, 640)], closed=False), INK, 6)
+    # bony orbital ridge above the eye, lit from screen right
+    pn.poly(PR.smooth([(-360, -150), (-120, -320), (200, -330), (420, -170), (360, -150), (180, -250), (-110, -240), (-320, -120)]), fill=COAT_L)
+    pn.line(PR.smooth([(-360, -150), (-120, -320), (200, -330), (420, -170)], closed=False), shade(COAT, .3), 4)
+    # forelock in the top left corner
+    for i in range(7): pn.line(PR.smooth([(-520 + i * 30, -800), (-480 + i * 26, -560), (-430 + i * 30, -380)], closed=False), (48, 34, 26), 16)
+    # lids and the eye
+    lid = 40 * (1 - u)           # the upper lid lifts in fear
+    eye = PR.smooth([(-330, 20), (-160, -150 + lid), (120, -175 + lid), (330, -40), (190, 110), (-120, 120)])
+    pn.poly([(x, y + 10) for x, y in eye], fill=shade(COAT_D, .25))      # lid rim
+    pn.poly(eye, fill=(40, 24, 16), outline=INK, width=8)
+    if u > 0.05:                  # sclera shows only at the rear corner when the horse is afraid
+        pn.poly(PR.smooth([(-330, 20), (-250, -70 + lid * .5), (-190, -40), (-200, 60), (-260, 80)]), fill=lerpc((40, 24, 16), (238, 230, 214), u))
+    pn.poly(PR.smooth([(-180, 0), (-90, -120 + lid), (130, -140 + lid), (300, -40), (180, 90), (-110, 100)]), fill=(70, 40, 22))   # iris
+    pw = lerp(150, 105, u); ph_ = lerp(52, 30, u)
+    pn.ell(40, -20, pw, ph_, fill=(10, 6, 6))                                      # horizontal pupil
+    for i in range(5): pn.circ(-40 + i * 30, -20 - ph_ + 4, 13, fill=(30, 18, 12))   # corpora nigra
+    # the elephant mirrored in the cornea, and the window glint
+    pn.push(80, 40, 0.24); war_elephant(pn, 0, 200, 1.0, -1, trunk=0.7, ear=0.6, tower=True, mahout=False, crew_out=()); pn.pop()
+    pn.ell(-60, -90, 50, 26, fill=(250, 248, 240, 220)); pn.circ(150, 40, 10, fill=(250, 248, 240, 200))
+    # upper lashes (horses have long upper lashes), whiskers round the eye
+    for i in range(9):
+        x0 = lerp(-250, 260, i / 8); y0 = lerp(-120, -150, math.sin(math.pi * i / 8)) + lid - 30 * math.sin(math.pi * i / 8)
+        pn.line([(x0, y0), (x0 - 30, y0 - 70)], (30, 20, 14), 6)
+    for (x0, y0, x1, y1) in ((-380, 60, -520, 120), (-360, 120, -470, 230), (380, 30, 520, -40), (260, 180, 360, 300)):
+        pn.line([(x0, y0), ((x0 + x1) / 2, (y0 + y1) / 2 - 20), (x1, y1)], (40, 30, 24), 3)
     pn.pop(); flatten(im, lay); qbox('subject', 140, 480, 960, 1000)
     return im
 
@@ -628,7 +663,7 @@ def s26(t):
 SCENES = {n: globals()[n] for _, n in SHOTS}
 
 SPEC = {
- 's1': (lambda: 0.3, 'graphic', 'the horned helmet turning', 'he beat Rome twice'),
+ 's1': (lambda: 0.3, 'figure', 'Pyrrhus in the horned helmet over two Roman shields', 'he beat Rome twice'),
  's2': (lambda: on('ruined'), 'figure', 'Pyrrhus slumped beside his helmet on an empty deck', 'winning is what ruined him'),
  's3': (lambda: on('epirus'), 'graphic', 'route from Epirus to Tarentum', 'in 280 BC, Pyrrhus of Epirus'),
  's4': (lambda: on('25000'), 'figure', 'Pyrrhus at the bow, rows of sarissas behind', 'landed in Italy with 25,000 men'),

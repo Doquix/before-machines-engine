@@ -486,20 +486,54 @@ def war_elephant(pn, x, y, k, f=1, ph=0.0, walk=0.0, trunk=0.0, ear=0.0, tower=T
     X = lambda px: px * f
     def P(pts): return [(X(a), b + bob) for a, b in pts]
     def leg(hx, o, far, hind):
-        u = w2 * (ph + o); sw = walk * math.sin(u); lift_ = walk * max(0.0, math.cos(u)) * 16
+        """Elephant leg built on its real joints (side view, facing +x before mirroring). Front: shoulder, elbow
+        tucked against the chest, a straight column down to the wrist (the 'knee'), short pastern, round foot. Hind:
+        wide thigh, the stifle (true knee) low and forward, a straight shin to the heel, round foot. Walking, the
+        front leg folds at the wrist (foot trails back) and the hind leg at the stifle (knee comes forward)."""
+        u = w2 * (ph + o); sw = walk * math.sin(u); lift = walk * max(0.0, math.cos(u))
         col = EL_D if far else EL
-        top = (hx, -300 + bob); foot = (hx + sw * 30, -lift_)
-        knee = (lerp(top[0], foot[0], .5) + (6 if hind else -4) + sw * 6, -150 - lift_ * .5)
-        _taper(pn, [(X(a), b) for a, b in (top, knee, foot)], 112 if hind else 100, 70, col, 3.0)
-        pn.ell(X(knee[0]) + f * (4 if not hind else -4), knee[1], 40, 16, fill=shade(col, .06), outline=None)
-        pn.line([(X(knee[0]) - 30, knee[1] - 4), (X(knee[0]) + 30, knee[1] + 2)], shade(col, .3), 2.0)
-        fx = X(foot[0])
-        pn.ell(fx, foot[1] - 5, 42, 8, fill=shade(col, .12), outline=INK, width=2.6)
+        dx = sw * 30
+        if hind:
+            top = (hx, -330 + bob); knee = (hx + 16 + 10 * lift + dx * 0.4, -176 - 20 * lift)
+            ank = (knee[0] - 10 + dx * 0.6 - 8 * lift, -54 - 22 * lift); foot = (ank[0] + 2, -lift * 14)
+            W_ = (132, 94, 76, 92)
+        else:
+            top = (hx, -316 + bob); knee = (hx + dx * 0.5, -150 - 8 * lift)
+            ank = (knee[0] - 26 * lift + dx * 0.5, -50 - 26 * lift); foot = (ank[0] - 10 * lift, -lift * 16)
+            W_ = (118, 88, 74, 92)
+        pts = [top, knee, ank, foot]
+        # outline from the joint centres and the width profile
+        L_, Rr = [], []
+        for i, (px, py) in enumerate(pts):
+            a_ = pts[max(0, i - 1)]; b_ = pts[min(3, i + 1)]
+            tx, ty = b_[0] - a_[0], b_[1] - a_[1]; n = math.hypot(tx, ty) or 1; nx, ny = -ty / n, tx / n
+            w = W_[i] / 2
+            L_.append((px + nx * w, py + ny * w)); Rr.append((px - nx * w, py - ny * w))
+        # the foot is a broad round pad: flatten the bottom
+        fx, fy = foot
+        outline = [L_[0], L_[1], L_[2], (fx + W_[3] / 2 * (1 if L_[3][0] > fx else -1), fy - 18), (fx + 46, fy - 2), (fx - 46, fy - 2),
+                   (fx - W_[3] / 2 * (1 if L_[3][0] > fx else -1), fy - 18), Rr[2], Rr[1], Rr[0]]
+        outline = sorted([outline[0]], key=lambda q: 0) + outline[1:]
+        poly = [(X(a_), b_) for a_, b_ in smooth(outline, closed=True, n=3)]
+        pn.poly(poly, fill=col, outline=INK, width=3.0)
+        if not far:        # the leg grows out of the body: no seam across its top (cover the top edge with body skin)
+            tl, tr_ = (top[0] - W_[0] / 2 + 4, top[1] - 6), (top[0] + W_[0] / 2 - 4, top[1] - 6)
+            pn.poly([(X(tl[0]), tl[1]), (X(tr_[0]), tr_[1]), (X(tr_[0] - 3), tr_[1] + 46), (X(tl[0] + 3), tl[1] + 46)], fill=col)
+        # shadow strip on the back edge (away from the light) and the joint creases
+        back = [(X(q[0]), q[1]) for q in ([pts[0][0] - W_[0] * .5 * f * 0 - 0, pts[0][1]],)]
+        sh = smooth([(pts[0][0] - W_[0] * .42, pts[0][1] + 20), (pts[1][0] - W_[1] * .46, pts[1][1]), (pts[2][0] - W_[2] * .46, pts[2][1]),
+                     (pts[2][0] - W_[2] * .30, pts[2][1]), (pts[1][0] - W_[1] * .26, pts[1][1]), (pts[0][0] - W_[0] * .24, pts[0][1] + 20)], closed=True, n=2)
+        pn.poly([(X(a_), b_) for a_, b_ in sh], fill=shade(col, .14))
+        for j, (q, w) in enumerate(((pts[1], W_[1]), (pts[2], W_[2]))):         # crease rings at the knee and the wrist or heel
+            for k_ in (-8, 0, 8):
+                pn.line([(X(q[0] - w * .42), q[1] + k_), (X(q[0]), q[1] + k_ + 4), (X(q[0] + w * .42), q[1] + k_)], shade(col, .28), 1.4)
+        for yy in (0.35, 0.6):                                                  # loose skin folds on the column
+            q = (lerp(pts[1][0], pts[2][0], yy), lerp(pts[1][1], pts[2][1], yy))
+            pn.line([(X(q[0] - 30), q[1]), (X(q[0] + 30), q[1] + 3)], shade(col, .2), 1.1)
+        # toenails on the front edge of the pad, sole line
+        pn.line([(X(fx - 44), fy - 3), (X(fx + 44), fy - 3)], shade(col, .35), 2.2)
         for i in range(3 if far else 4):
-            pn.ell(fx + f * (-15 + i * 11), foot[1] - 9, 5.0, 6.2, fill=NAIL, outline=INK, width=1.5)
-        for j in range(5):
-            v = 0.2 + 0.15 * j; yy = lerp(top[1], foot[1], v) + 10; xx = X(lerp(top[0], foot[0], v))
-            pn.line([(xx - 28, yy), (xx - 10, yy + 3), (xx + 10, yy + 2), (xx + 26, yy - 2)], shade(col, .22), 1.2, caps=True)
+            pn.ell(X(fx + 14 + i * 10), fy - 10, 5.4, 7.0, fill=NAIL, outline=INK, width=1.5)
     leg(-196, 0.5, True, True); leg(132, 0.0, True, False)
     tsw = 6 * math.sin(t * 2.0)
     tail = [(X(-300), -360 + bob), (X(-318 - tsw), -270 + bob), (X(-314 - tsw), -190 + bob)]
