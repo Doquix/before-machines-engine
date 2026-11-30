@@ -151,7 +151,7 @@ def merlons(pn, y, x0=-40, x1=1120, mw=120, gap=70, h=90, col=(146, 140, 128), s
         for xx in range(int(x0) + off, int(x1), 100):
             pn.line([(xx, yy), (xx, yy + 52)], lerpc(col, INK, .3), 2.2, caps=False)
 
-def tag(pn, x, y, text, sz=46, t=1.0, rot_=-3, fill=PARCH, col=INK, sub=None, string_to=None):
+def tag(pn, x, y, text, sz=46, t=1.0, rot_=0, fill=PARCH, col=INK, sub=None, string_to=None):
     """Sticker tag: tilted parchment card with border; pops via t in 0..1 (eoback)."""
     if t <= 0.01: return
     w = max(pn.tw(text, sz, 'Black', True), (pn.tw(sub, sz * 0.42, 'Bold') + len(sub) * 2) if sub else 0) + 56; h = sz * 1.5 + (sz * 0.62 if sub else 0)

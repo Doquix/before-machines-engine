@@ -20,7 +20,9 @@ CUR = {'t': 0.0, 'qc': []}
 def qc(kind, **kw): CUR['qc'].append(dict(t=kind, **kw))
 def qbox(kind, x0, y0, x1, y1): qc(kind, box=[float(min(x0, x1)), float(min(y0, y1)), float(max(x0, x1)), float(max(y0, y1))])
 _tag = PR.tag
-def _tag_w(pn, x, y, text, sz=46, *a, **k): qc('text', px=sz * pn.T[0]); return _tag(pn, x, y, text, sz, *a, **k)
+def _tag_w(pn, x, y, text, sz=46, *a, **k):
+    qc('text', px=sz * pn.T[0]); k['rot_'] = 0          # tags are never slanted (user rule from E026)
+    return _tag(pn, x, y, text, sz, *a, **k)
 PR.tag = _tag_w
 
 WD = json.load(open(os.path.join(HERE, 'words.json')))
@@ -58,7 +60,7 @@ SHOTS = [(0.0, 's1'), (on('and'), 's2'), (on('in'), 's3'), (on('landed'), 's4'),
          (on('we'), 's22'), (on('a', 4), 's23'), (on('a', 5), 's24'), (on('he', 3), 's25'), (on('and', 5), 's26')]
 SLIDES = {on('in'), on('roman'), on('rome', 2), on('a', 2), on('we')}
 DISSOLVES = {on('a', 4), on('a', 5)}
-PUNCH = [(on('bolted'), 0.05), (on('broke'), 0.05), (on('no', 2), 0.06), (on('6000'), 0.05), (on('epirus'), 0.06), (on('pyrrhic'), 0.07)]
+PUNCH = [(on('broke'), 0.05), (on('no', 2), 0.06), (on('6000'), 0.05), (on('epirus'), 0.06), (on('pyrrhic'), 0.07)]
 
 # ---------------- palette ----------------
 SKY_DUSK = ((92, 84, 118), (236, 168, 120)); SKY_DAY = ((132, 170, 204), (232, 224, 200))
@@ -67,7 +69,7 @@ DECK = (166, 124, 80); DECK_D = (130, 94, 58); RAIL = (140, 100, 62)
 GOLD_G = (196, 176, 112); GREEN_G = (122, 146, 88)
 
 # ---------------- the home set: the ship deck (Kyrenia type, BM-P077) ----------------
-def deck_group(scene, dusk=0.0, sail='full', rope=True, helmet=None, crowd=0, crowd_t=0.0, seed=3):
+def deck_group(scene, dusk=0.0, sail='full', rope=True, helmet=None, crowd=0, crowd_t=0.0, seed=3, damaged=False):
     """Deck from Z 500 to 4200, beam about 680 (4.4 m), rails at both sides, mast at Z 2600 with yard and sail."""
     def draw(pn, cam):
         def P(X, Y, Z):
@@ -110,11 +112,38 @@ def deck_group(scene, dusk=0.0, sail='full', rope=True, helmet=None, crowd=0, cr
                 for u in (0.2, 0.4, 0.6, 0.8):
                     a = (lerp(yl[0], yr[0], u), yl[1] + 8); b = (lerp(bl[0], br[0], u), br[1] + bulge * math.sin(math.pi * u))
                     pn.line([a, b], (196, 184, 156), 1.4)
+            elif sail == 'torn':     # storm damage: the yard snapped, the sail in rags
+                mid = P(40, -1380, 2600); hang = P(250, -900, 2600)
+                pn.line([yl, mid], INK, max(4, w * .8)); pn.line([yl, mid], (140, 100, 62), max(2, w * .5))
+                pn.line([mid, hang], INK, max(4, w * .8)); pn.line([mid, hang], (140, 100, 62), max(2, w * .5))
+                for j, (a_, b_) in enumerate(((-380, -40), (-260, -20), (-120, 0))):
+                    top = P(a_, -1370, 2600); topb = P(a_ + 90, -1370, 2600)
+                    L_ = 360 + 140 * (j % 2)
+                    rag = [top, topb, P(a_ + 80, -1370 + L_, 2600), P(a_ + 50, -1370 + L_ - 50, 2600), P(a_ + 20, -1370 + L_ + 20, 2600)]
+                    pn.poly(rag, fill=lerpc((232, 222, 196), (200, 170, 150), dusk), outline=INK, width=2)
             else:     # furled on the yard
                 pn.line([yl, yr], (214, 200, 170), max(8, w * 1.2)); pn.line([yl, yr], INK, 1.2)
             for (a, b) in ((P(0, -1500, 2600), P(-330, 0, 900)), (P(0, -1500, 2600), P(330, 0, 900)), (P(0, -1500, 2600), P(0, -90, 4150))):
                 if a and b: pn.line([a, b], (70, 56, 40), 1.6)
     scene.group(0, 2600, draw)
+    if damaged:
+        def dmg(pn, cam):
+            def P(X, Y, Z):
+                pr = cam.proj(X, Y, Z); return (pr[0], pr[1]) if pr else None
+            a, b_ = P(250, -100, 1500), P(250, -100, 1900)        # a broken gap in the right rail, splintered ends
+            c, d = P(250, 0, 1500), P(250, 0, 1900)
+            if a and b_ and c and d:
+                sea_c = lerpc(SEA, SEA_DUSK, dusk)
+                pn.poly([a, b_, d, c], fill=lerpc((236, 200, 150), (210, 160, 130), dusk))
+                for q in (a, b_):
+                    pn.poly([q, (q[0] + 8, q[1] - 26), (q[0] + 2, q[1] - 12), (q[0] - 6, q[1] - 30), (q[0] - 4, q[1] + 6)], fill=(176, 136, 90), outline=INK, width=2)
+            for (X0, Z0, X1, Z1) in ((-120, 1100, 60, 1600), (40, 2100, 160, 2500)):       # cracked planks
+                e, g = P(X0, 0, Z0), P(X1, 0, Z1)
+                if e and g: pn.line([e, ((e[0] + g[0]) / 2 + 10, (e[1] + g[1]) / 2), g], (60, 40, 26), 4)
+            for (X, Z) in ((-60, 1300), (120, 1700), (-160, 2000)):                     # loose broken boards
+                q = P(X, 0, Z); r_ = P(X + 90, 0, Z + 60)
+                if q and r_: pn.line([q, r_], INK, 9); pn.line([q, r_], (176, 136, 90), 6)
+        scene.group(0, 1700, dmg)
     if rope:
         def coil(pn, sx, sy, k):
             for i in range(4):
@@ -402,23 +431,55 @@ def s8(t):
     im = heraclea(t, frame_cam(-60, 1500, -560, 40, 360, 1270, hy=1050),
                   horses=[(-40, 1500, 1, u, dict(ph=t * 1.8, noise=EM.pop_env(t, on('they') - 0.05, hold=0.7)))],
                   elephants=[(1100, 3300, -1, dict(trunk=1.0, ear=1.0, eye='wild'))])
-    im = im.rotate(-6, resample=Image.BICUBIC, center=(540, 900), fillcolor=(236, 224, 190, 255))
     qbox('subject', 180, 420, 900, 1270)
     return im
 
 def s9(t):
-    """High angle WS: the Roman line breaks back as the elephants push in."""
-    t0 = SHOTS[8][0]; u = sm((t - on('broke') + 0.4) / 0.8)
-    def extra(sc):
-        for j, Z in enumerate((2300, 2600)):
-            rank(sc, 'rome', -900, 200, Z, 6, 'up', f=1, jitter=30 + 320 * u, back=900 * u, seed=11 + j, fall=0.4 * u)
-    EX = lerp(700, 250, sm((t - t0) / 1.6))
-    cam = W25.Cam3(-150, -900, -1400, 0, 3600, 300)
-    im = heraclea(t, cam, elephants=[(EX, 2500, -1, dict(ph=t * 0.6, walk=1.0, trunk=0.8)), (EX + 700, 3000, -1, dict(ph=t * 0.6 + 0.4, walk=1.0, trunk=0.2))],
-                  extra=extra)
+    """POV from the war tower on the elephant's back: past its head and raised trunk, down onto the Roman line
+    breaking, men running to both sides, shields dropped (high angle, foreground frame)."""
+    t0 = SHOTS[8][0]; u = sm((t - t0) / 1.4); br = sm((t - on('broke') + 0.2) / 0.6)
+    sc = W25.Scene((150, 178, 206), (238, 224, 190)); plain(sc, 'summer', seed=2)
+    rnd = random.Random(9)
+    for i in range(14):
+        X0 = rnd.uniform(-900, 900); Z = rnd.uniform(2600, 5200); side = 1 if X0 > 0 else -1
+        run = br * (0.4 + 0.6 * rnd.random())
+        X = X0 + side * 700 * run * (t - on('broke') + 0.2 if t > on('broke') - 0.2 else 0) * 0.6
+        def man(pn, sx, sy, k, i=i, side=side, run=run):
+            if run < 0.05:
+                soldier(pn, sx, sy, k, 'rome', 1, i, expr='terrified')
+            else:
+                ph = math.sin(t * 13 + i)
+                pp = R.pose('idle', thF=26 * ph, shF=-24 * max(0, ph), thB=-26 * ph, shB=-24 * max(0, -ph), uaF=50 * ph, faF=70, uaB=-50 * ph, faB=-60, torso=8 * side)
+                fig(pn, sx, sy, k, side, pp, ROME_OUT[i % 3], 'terrified', t=t, weight=None)
+        sc.card(X, Z, man)
+        if br > 0.3 and i % 2 == 0:
+            sc.card(X0 - 40, Z + 30, lambda pn, sx, sy, k: M.draw_mesh(pn, FLAT, M.get('scutum'), (sx, sy - 6 * k, 0), M.rot(0.4, 1.3, 0.3), scale=k * 0.62))
+    cam = W25.Cam3(0, -560 + 30 * u, -300 + 200 * u, 0, 3600, 110)
+    im = sc.render(cam).convert('RGBA')
     lay = new_layer(); pn = Pen(lay, cam=False)
-    if t > on('heraclea'): PR.tag(pn, 760, 360, 'SOUTHERN ITALY', 42, t=clamp((t - on('heraclea')) / 0.25), rot_=3)
-    flatten(im, lay); qbox('subject', 60, 620, 1060, 1260)
+    # foreground: the elephant's head from behind and above, ears out, trunk up, the mahout's back as a dark silhouette
+    sw = 6 * math.sin(t * 1.3)
+    HY = 1560          # the head sits low in frame, below the action
+    pn.poly(PR.smooth([(140, H), (190, HY + 120), (340, HY), (540, HY - 30), (740, HY), (890, HY + 120), (940, H)]), fill=(118, 114, 112), outline=INK, width=6)
+    for sx_ in (-1, 1):            # ears out to the sides, flapping
+        pn.poly(PR.smooth([(540 + sx_ * 330, HY + 40), (540 + sx_ * 520, HY - 30 + sw), (540 + sx_ * 560, HY + 180), (540 + sx_ * 420, HY + 330), (540 + sx_ * 300, HY + 220)]),
+                fill=(98, 94, 94), outline=INK, width=6)
+    pn.poly(PR.smooth([(410, HY - 10), (475, HY - 55), (540, HY - 45), (605, HY - 55), (670, HY - 10), (540, HY + 10)]), fill=(140, 136, 132))   # the twin domes
+    # trunk raised in an S toward the fleeing men, wrinkle rings across it
+    tr = PR.smooth([(560, HY - 30), (610, HY - 200), (600, HY - 380), (660, HY - 520), (720, HY - 560)], closed=False, n=4)
+    PR._taper(pn, tr, 74, 24, (118, 114, 112), 6)
+    for i in range(2, len(tr) - 2, 2):
+        a, b = tr[i - 1], tr[i + 1]; tx, ty = b[0] - a[0], b[1] - a[1]; n = math.hypot(tx, ty) or 1; nx, ny = -ty / n, tx / n
+        w = lerp(34, 12, i / len(tr)); pn.line([(tr[i][0] - nx * w, tr[i][1] - ny * w), (tr[i][0] + nx * w, tr[i][1] + ny * w)], (90, 86, 86), 3)
+    pn.poly(PR.smooth([(190, HY + 120), (210, HY + 10), (300, HY - 20), (390, HY + 10), (410, HY + 120)]), fill=(52, 38, 30))       # mahout from behind: shoulders,
+    pn.circ(300, HY - 60, 50, fill=(62, 44, 34)); pn.ell(300, HY - 96, 60, 34, fill=(206, 196, 168), outline=INK, width=4)        # head and head cloth
+    for x0 in (0, 1080):
+        pn.rect(x0 - 40, HY - 40, x0 + 40, H, fill=(150, 108, 66), outline=INK, width=5)       # the tower's corner posts
+    flatten(im, lay)
+    if t > on('heraclea'):
+        l2 = new_layer(); p2 = Pen(l2, cam=False)
+        PR.tag(p2, 540, 300, 'SOUTHERN ITALY', 46, t=clamp((t - on('heraclea')) / 0.25)); flatten(im, l2)
+    qbox('subject', 60, 300, 1020, 1260)
     return im
 
 SMOKE = None
@@ -426,7 +487,7 @@ def s10(t):
     """MCU: Pyrrhus has won, and his face disagrees (H rule 3)."""
     t0 = SHOTS[9][0]
     sc = W25.Scene((170, 150, 140), (226, 206, 176)); plain(sc, 'summer', seed=5)
-    Fig(sc, 0, 1200, 'pyrrhus26', -1, p=R.pose('idle', torso=-2, head=-4), expr='worried' if t > on('won') else 'determined', look=(-0.2, 0.5))
+    Fig(sc, 0, 1200, 'pyrrhus26', -1, p=R.pose('idle', torso=-2, head=-4), expr='proud' if t > on('won') - 0.1 else 'determined', look=(-0.2, -0.3))
     cam = frame_cam(0, 1200, -430, -120, 60, 1250, hy=700)
     im = sc.render(cam).convert('RGBA'); qbox('subject', 200, 200, 880, 1240)
     return im
@@ -442,7 +503,18 @@ def s11(t):
         sc.card(X, Z, dead)
     def helm(pn, sx, sy, k): pn.ell(sx, sy - 20 * k, 50 * k, 30 * k, fill=(196, 150, 72), outline=INK, width=3 * k)
     sc.card(330, 2300, helm)
-    Fig(sc, 140, 3150, 'pyrrhus26', -1, p=R.pose('idle', torso=4, head=12), expr='worried', look=(0, 0.8))
+    rnd = random.Random(21)
+    for i in range(22):
+        X = rnd.uniform(-1500, 1500); Z = rnd.uniform(3400, 9000); o = rnd.choice(('epi26a', 'epi26b', 'rleg26a', 'rleg26b', 'rleg26c'))
+        sd = rnd.choice((-1, 1))
+        def far_dead(pn, sx, sy, k, o=o, sd=sd):
+            A.draw_rotated(pn, sx, sy - 24 * k, 90 * sd, lambda pn_: fig(pn_, sx, sy - 24 * k, k, 1, R.pose('idle', uaF=34, faF=40, uaB=-30, faB=-36), o, 'dead', shadow=False, weight=None))
+        sc.card(X, Z, far_dead)
+        if i % 3 == 0:
+            sc.card(X + 120, Z + 40, lambda pn, sx, sy, k, i=i: M.draw_mesh(pn, FLAT, M.get('scutum' if i % 2 else 'pelta'), (sx, sy - 6 * k, 0), M.rot(0.5, 1.25, 0.2), scale=k * 0.6))
+        if i % 4 == 1:
+            sc.card(X - 90, Z + 20, lambda pn, sx, sy, k: (pn.line([(sx, sy), (sx + 40 * k, sy - 300 * k)], INK, max(2, 6 * k)), pn.line([(sx, sy), (sx + 40 * k, sy - 300 * k)], (178, 140, 92), max(1, 3.5 * k))))
+    Fig(sc, 140, 3150, 'pyrrhus26', -1, p=R.pose('idle', torso=4, head=14), expr='crying', look=(0, 0.8))
     u = sm((t - SHOTS[10][0]) / 2.0)
     cam = W25.Cam3(40, -820 - 60 * u, -250 - 150 * u, 0, 3600, 80)
     im = sc.render(cam).convert('RGBA'); qbox('subject', 260, 500, 860, 1260)
@@ -451,8 +523,8 @@ def s11(t):
 def s12(t):
     """Home set: the empty deck at the quay, sail furled; the camera pans to the empty sea toward home."""
     t0 = SHOTS[11][0]; u = sm((t - t0) / (SHOTS[12][0] - t0))
-    sc = sea_scene(0.35); deck_group(sc, 0.35, 'furled', rope=True)
-    cam = frame_cam(0, 2000, -900, 40, 300, 1260, hy=700)
+    sc = sea_scene(0.35); deck_group(sc, 0.35, 'torn', rope=True, damaged=True)
+    cam = frame_cam(0, 2400, -1450, 40, 110, 1260, hy=640)
     cam.x += lerp(-120, 220, u)
     im = sc.render(cam).convert('RGBA'); qbox('subject', 260, 300, 820, 1260)
     lay = new_layer(); pn = Pen(lay, cam=False)          # a gull crossing toward home: the only thing that moves out there
@@ -491,7 +563,7 @@ def s13(t):
         for j in range(3): pn.rect(x0 + 20, 340 + j * 310, x0 + w - 20, 600 + j * 310, outline=shade((120, 82, 50), .3), width=2)
         if w > 40: pn.circ(x0 + (w - 30 if sd < 0 else 30), 820, 10, fill=(196, 150, 72), outline=INK, width=2)
     def scroll(pn_, J): pass
-    fig(pn, 540, 1300, 2.3, 1, R.pose('idle', torso=-3 - 6 * dc, head=-6 - 6 * dc), 'envoy26', 'surprised' if dc > 0.6 else 'neutral', t=t, look=(0, -0.3))
+    fig(pn, 540, 1300, 2.3, 1, R.pose('idle', torso=-3 - 6 * dc, head=-6 - 6 * dc), 'envoy26', 'angry' if dc > 0.4 else 'determined', t=t, look=(0, -0.3))
     if dc > 0.95 and t < on('rome', 2) + 0.75:
         for yy in (500, 700, 900): pn.line([(560, yy), (520, yy + 40)], INK, 5)
     flatten(im, lay); qbox('subject', 300, 400, 780, 1300)
@@ -503,7 +575,7 @@ def s14(t):
     im = bg(CURIA); lay = new_layer(); pn = Pen(lay, cam=False)
     curia_bg(pn, inside=True)
     x = lerp(620, 540, sm(u / 2.4))
-    appius_in_litter(pn, x, 1290, 1.7, t=t, speak=0.0, expr='determined', step=u * 0.9, span=430)
+    appius_in_litter(pn, x, 1290, 1.7, t=t, speak=0.0, expr='angry', step=u * 0.9, span=430)
     flatten(im, lay); qbox('subject', x - 460, 500, x + 460, 1290)
     return im
 
@@ -512,7 +584,7 @@ def s15(t):
     sp = sm((t - on('no', 2) + 0.15) / 0.3)
     im = bg(CURIA); lay = new_layer(); pn = Pen(lay, cam=False)
     curia_bg(pn, inside=True)
-    appius_in_litter(pn, 540, 2050, 4.6, t=t, speak=sp, expr='determined', bearers=False)
+    appius_in_litter(pn, 540, 2050, 4.6, t=t, speak=sp, expr='angry', bearers=False)
     flatten(im, lay); qbox('subject', 260, 240, 820, 1260)
     return im
 
@@ -606,7 +678,7 @@ def s20(t):
     def extra(sc):
         Fig(sc, -40, 1200, 'friend26', 1, p=R.pose('idle', torso=6), expr='happy', look=(0.8, 0),
             hands_in={'F': (lerp(40, 98, clap), lerp(-110, -150, clap))})
-        Fig(sc, 110, 1200, 'pyrrhus26', -1, p=R.pose('idle', torso=-2, head=4), expr='worried' if t > on('him', 2) else 'neutral', look=(-0.3, 0.4))
+        Fig(sc, 110, 1200, 'pyrrhus26', -1, p=R.pose('idle', torso=-2, head=4), expr='worried' if t > on('answered') else 'neutral', look=(-0.3, 0.4))
     cam = frame_cam(0, 1220, -470, -60, 300, 1250, hy=760)
     im = asculum(t, cam, extra, dusk=0.8); qbox('subject', 150, 300, 930, 1250)
     return im
@@ -773,9 +845,6 @@ def punch_zoom(im, t):
         if t >= t0:
             p = t - t0; s += amt * eoexpo(clamp(p / 0.1)) * math.exp(-max(0.0, p - 0.1) * 2.2)
     ox = oy = 0.0
-    tb = on('bolted')
-    if tb <= t < tb + 0.3:        # the one real impact: hooves hitting the ground
-        kq = (1 - (t - tb) / 0.3) ** 2; ox = 12 * kq * math.sin(2 * math.pi * 23 * (t - tb)); oy = 9 * kq * math.cos(2 * math.pi * 19 * (t - tb))
     if s <= 1.0005 and not ox: return im
     a = 1 / s
     return im.transform((W, H), Image.AFFINE, (a, 0, 540 - 540 * a - ox, 0, a, 860 - 860 * a - oy), Image.BILINEAR)
