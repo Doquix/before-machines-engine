@@ -18,17 +18,20 @@ fig(pn, 380, GY, K, 1, R.pose('idle', torso=1), 'pyrrhus26_bare', 'worried', hel
 pn.text(380, GY + 30, 'HELMET UNDER L ARM', 20, INK, 'Black')
 mesh_here(pn, M.get('pyr_helmet'), 620, 420, M.rot(0.55, 0.15, 0), 1.3)
 pn.text(610, GY + 30, 'HOOK HELMET (3D)', 20, INK, 'Black')
+import props as PRP
+PRP.tag(pn, 610, 520, 'PROP ONLY', 22, rot_=-4)
 appius_in_litter(pn, 900, GY, 0.82, speak=0.7, step=0.1)
 pn.text(900, GY + 30, 'APPIUS IN LITTER, SONS', 20, INK, 'Black')
 
 # row 2: the armies
-pn.text(540, 650, '2  ROMAN LEGIONARY 280 BC  |  EPIROTE PHALANGITE  |  THE FRIEND  |  CINEAS', 22, INK, 'Black')
-GY2 = 1100
+pn.text(540, 668, '2  ROMAN LEGIONARY 280 BC  |  EPIROTE PHALANGITE  |  THE FRIEND  |  CINEAS', 22, INK, 'Black')
+GY2 = 1140
 fig(pn, 120, GY2, K, 1, R.pose('idle', torso=2), 'rleg26a', 'determined', shield='scutum', spear='hasta', spear_ang=-math.pi / 2 - 0.15)
 pn.text(120, GY2 + 30, 'HASTATUS', 20, INK, 'Black')
 fig(pn, 330, GY2, K, 1, R.pose('idle', torso=2), 'rleg26b', 'worried', shield='scutum', spear='hasta', spear_ang=-math.pi / 2 - 0.1)
 pn.text(330, GY2 + 30, 'LEGIONARY B', 20, INK, 'Black')
-fig(pn, 560, GY2, K, 1, R.pose('idle', torso=2), 'epi26a', 'determined', shield='pelta', spear='sarissa', spear_ang=-math.pi / 2 + 0.05)
+fig(pn, 560, GY2, K, 1, R.pose('idle', torso=2, thF=8, thB=-6), 'epi26a', 'determined', shield='pelta', spear='sarissa', sarissa_cut=60)
+pn.text(560, 1196, 'sarissa about 6 m, shortened at the break', 15, MUTED, 'Bold')
 pn.text(560, GY2 + 30, 'PHALANGITE', 20, INK, 'Black')
 fig(pn, 760, GY2, K, 1, R.pose('idle', torso=2, uaF=60, faF=90), 'friend26', 'happy')
 pn.text(760, GY2 + 30, 'FRIEND', 20, INK, 'Black')
@@ -36,7 +39,7 @@ fig(pn, 960, GY2, K, 1, R.pose('idle', torso=1), 'envoy26', 'worried')
 pn.text(960, GY2 + 30, 'CINEAS (ENVOY)', 20, INK, 'Black')
 
 # row 3: elephant and horse
-pn.text(540, 1160, '3  WAR ELEPHANT (Capena plate)  |  ROMAN HORSE: CALM, REAR, BOLT', 22, INK, 'Black')
+pn.text(540, 1226, '3  WAR ELEPHANT (Capena plate)  |  ROMAN HORSE: CALM, REAR, BOLT', 22, INK, 'Black')
 war_elephant(pn, 300, 1700, 0.62, 1, ph=0.2, walk=0.6, trunk=0.0)
 pn.text(300, 1730, 'ELEPHANT, TOWER, MAHOUT', 20, INK, 'Black')
 for i, u in enumerate((0.0, 0.4, 0.85)):

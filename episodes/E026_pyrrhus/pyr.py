@@ -24,10 +24,15 @@ L_HEAD = R.L['head']
 S = lambda cls, pts, closed=True, w=C.OUTLINE: dict(cls=cls, pts=pts, closed=closed, w=w)
 E = C._ell
 
-def mesh_here(pn, m, lx, ly, Rm, s=1.0, dz=0.0):
+def mesh_here(pn, m, lx, ly, Rm, s=1.0, dz=0.0, overrides=None):
     """Draw a 3D mesh at the pen's local point (lx, ly): works on flat scenes and inside world25 cards."""
     a, b, c = pn.T
-    M.draw_mesh(pn, FLAT, m, (b + lx * a, c + ly * a, dz * a), Rm, scale=a * s)
+    M.draw_mesh(pn, FLAT, m, (b + lx * a, c + ly * a, dz * a), Rm, scale=a * s, overrides=overrides)
+
+_LC = []
+def _litter_chair():
+    if not _LC: _LC.append(M.litter_mesh(poles=False))
+    return _LC[0]
 
 # ---------------- new cutout parts ----------------
 def _horn(sx):
@@ -199,14 +204,6 @@ OUT2 = {
 }
 C.OUT2.update(OUT2)
 
-# ---------------- figure ----------------
-def _arm(pn, J, side, O, f, hand='hand'):
-    sh_, el_, ha_ = J['sh' + side], J['el' + side], J['ha' + side]
-    C.draw_part(pn, 'upper_arm', sh_, el_, f, O)
-    C.draw_part(pn, 'forearm', el_, ha_, f, O)
-    if O.get('cloth') and not O.get('bare_chest'): C.draw_part(pn, 'sleeve', sh_, el_, f, O)
-    if hand: C.draw_part(pn, hand, ha_, (ha_[0] + (ha_[0] - el_[0]), ha_[1] + (ha_[1] - el_[1])), f, O)
-
 def _leg(pn, J, side, O, f):
     hip = (J['pelvis'][0] + (f if side == 'F' else -f) * R.HIP, J['pelvis'][1])
     C.draw_part(pn, 'thigh', hip, J['knee' + side], f, O)
@@ -228,26 +225,96 @@ def head(pn, J, O, f, p, expr, look, blink, t):
         tilt = math.radians(p.get('torso', 0) + p.get('head', 0)) * f
         C.draw_part(pn, O['helmet'], (hx, hy), None, 1, O, ang=-tilt)
 
+# ---------------- figure: joints, hands and grips (held objects rules, docs/HELD_OBJECTS.md) ----------------
+def _cap(pn, pt, r, col):
+    """Round joint cap: drawn between two segments so a rotated segment never shows a gap at the joint."""
+    pn.circ(pt[0], pt[1], r, fill=col, outline=INK, width=2.6)
+
+def _arm(pn, J, side, O, f, hand='hand', upper_only=False, fore_only=False):
+    """Kinematic chain shoulder -> elbow -> wrist with caps at the shoulder and the elbow. Segment lengths come from
+    the IK in rig.joints, so they stay constant in every pose."""
+    sh_, el_, ha_ = J['sh' + side], J['el' + side], J['ha' + side]
+    sleeve = O.get('cloth') and not O.get('bare_chest')
+    if not fore_only:
+        _cap(pn, sh_, 8.0, O['skin'])
+        C.draw_part(pn, 'upper_arm', sh_, el_, f, O)
+        if sleeve: C.draw_part(pn, 'sleeve', sh_, el_, f, O)
+    if upper_only: return
+    _cap(pn, el_, 6.6, O['skin'])
+    C.draw_part(pn, 'forearm', el_, ha_, f, O)
+    if hand == 'hand': C.draw_part(pn, 'hand', ha_, (ha_[0] + (ha_[0] - el_[0]), ha_[1] + (ha_[1] - el_[1])), f, O)
+
+def wrap_grip(pn, wrist, axis, f, O):
+    """Fist closed round a shaft: the fist's finger lines lie across the shaft and its centre sits on the shaft's
+    centreline. wrist = grip - axis * 8 (as returned by grip_wrist). Drawn after the shaft so the fingers wrap it."""
+    C.draw_part(pn, 'fist', wrist, (wrist[0] + axis[0], wrist[1] + axis[1]), f, O)
+
+def grip_wrist(grip, axis): return (grip[0] - axis[0] * 8, grip[1] - axis[1] * 8)
+
+def cradle(pn, wrist, toward, f, O):
+    """Open hand cupping a rim or underside: fingers point along `toward` (unit vector)."""
+    C.draw_part(pn, 'hand', wrist, (wrist[0] + toward[0], wrist[1] + toward[1]), f, O)
+
+def _unit(dx, dy): n = math.hypot(dx, dy) or 1.0; return dx / n, dy / n
+
+def _body(pn, J, O, f, wind, t, x):
+    nk, pe = J['neck'], J['pelvis']
+    C.draw_part(pn, 'torso', nk, pe, f, O)
+    if O.get('toga'):
+        C.draw_part(pn, 'toga_seat', nk, pe, 1, O); return
+    if O.get('cloth') and not O.get('bare_chest'): C.draw_part(pn, 'chiton', nk, pe, f, O)
+    if O.get('bare_chest'):
+        hip = [(-30, 66), (30, 66), (33, 112), (-33, 112)]
+        pn.poly([(nk[0] + a_, nk[1] + b_) for a_, b_ in hip], fill=O['cloth'], outline=INK, width=2.6)
+        pn.line([(nk[0] - 30, nk[1] + 70), (nk[0] + 30, nk[1] + 70)], O['belt'], 4)
+    if O.get('armour'): C.draw_part(pn, O['armour'], nk, pe, f, O)
+    if O.get('cloak_on'): C.draw_part(pn, 'cloak_f', nk, pe, 1, O)
+
+def _cloak_drape(pn, J, side, O):
+    s_ = J['sh' + side]
+    pn.poly([(s_[0] - 9, s_[1] - 4), (s_[0] + 11, s_[1] - 2), (s_[0] + 13, s_[1] + 30), (s_[0] - 6, s_[1] + 34)], fill=O['cloak'], outline=INK, width=2.6)
+    pn.poly([(s_[0] - 9, s_[1] - 4), (s_[0] - 2, s_[1] - 3), (s_[0] - 1, s_[1] + 33), (s_[0] - 6, s_[1] + 34)], fill=shade(O['cloak'], .16))
+
 def fig(pn, x, y, k, f=1, p='idle', out='pyrrhus26', expr='neutral', look=(0.7, 0), blink=0.0, t=0.0, shadow=True,
-        shield=None, spear=None, spear_ang=None, spear_hand=(36, -150), spear_back=None, held_helmet=False, hands_in=None, wind=0.0, legs_off=False):
-    """One E026 figure on the cutout rig v2, front on. shield: 'scutum' (anatomical left forearm, grip behind the boss) or
-    'pelta' (neck strap, covering the left shoulder; the left hand comes out past the rim on the sarissa). spear:
-    'hasta' or 'sarissa' in the anatomical right hand (screen left arm when f = 1), drawn before the fist so it wraps the
-    shaft. held_helmet: Pyrrhus carries the horned helmet under the LEFT arm at the hip (BM-P071 CARRY line)."""
+        shield=None, spear=None, spear_ang=None, spear_hand=(36, -130), spear_back=None, held_helmet=False, hands_in=None,
+        wind=0.0, legs_off=False, sarissa_tilt=12.0, sarissa_cut=None, grips=None, rein_to=None):
+    """One E026 figure on the cutout rig v2, front on, with every held object driven from its grip point.
+    spear 'hasta': one hand grip (anatomical right = screen left when f = 1), shaft through the fist, butt on the ground.
+    spear 'sarissa' with shield 'pelta': two hand grip on one line, rear hand low at the hip, forward hand higher, shaft
+      tilted sarissa_tilt degrees out from vertical; the pelta hangs on the neck strap over the left forearm, the forearm
+      visible behind the rim and the left fist past the rim on the shaft (BM-P001, BM-P002). sarissa_cut: draw only this
+      many units of shaft above the forward hand, then a break mark and the head (sheets only).
+    shield 'scutum': grip bar behind the boss; the fist and forearm are hidden behind the board (as really held, E015),
+      the upper arm visibly enters behind its edge.
+    held_helmet: Pyrrhus cradles the horned helmet on the left forearm, elbow at about 90 degrees, hand cupping the rim.
+    grips: {'F' or 'B': (x, y, axis)} extra one hand grips on a shaft (litter pole, rein) drawn with wrap_grip.
+    rein_to: (x, y) in figure local units, a rein line from the left fist (riders)."""
     O = C.OUT2[out]
     if isinstance(p, str): p = R.POSES[p]
     p = dict(p); p['torso'] = p.get('torso', 0) + 1.0 * math.sin(t * 2.3 + x * 0.011)
-    sS = 'F' if f == 1 else 'B'; sW = 'B' if sS == 'F' else 'F'          # shield side (anatomical left) is screen right
-    J0 = R.joints(p, f); hands = {}
-    if spear is not None:
-        hands[sW] = (J0['sh' + sW][0] - f * spear_hand[0] * 0.2, spear_hand[1])
+    sS = 'F' if f == 1 else 'B'; sW = 'B' if sS == 'F' else 'F'      # shield side (anatomical left) is screen right
+    J0 = R.joints(p, f); hands = {}; plan = {}
+    shW, shS, pel = J0['sh' + sW], J0['sh' + sS], J0['pelvis']
+    if spear == 'sarissa':
+        a = math.radians(sarissa_tilt); axis = (-f * math.sin(a), -math.cos(a))      # up the shaft, top leaning out
+        rear = (shW[0] - f * 2, pel[1] - 10)
+        front = (rear[0] + axis[0] * 78, rear[1] + axis[1] * 78)
+        hands[sW] = grip_wrist(rear, axis); hands[sS] = grip_wrist(front, axis)
+        plan['sar'] = (rear, front, axis)
+    elif spear == 'hasta':
+        ang = spear_ang if spear_ang is not None else -math.pi / 2
+        axis = (math.cos(ang), math.sin(ang))
+        g = (shW[0] - f * 8, spear_hand[1] if spear_hand else -130)
+        hands[sW] = grip_wrist(g, axis); plan['hasta'] = (g, axis)
     if shield == 'scutum':
-        hands[sS] = (J0['sh' + sS][0] + 12, J0['sh' + sS][1] + 44)
-    if shield == 'pelta' and spear == 'sarissa':
-        hands[sS] = (J0['sh' + sS][0] - 4, J0['sh' + sS][1] + 52)
+        hands[sS] = (shS[0] + f * 10, shS[1] + 44)
+    if shield == 'parma':
+        hands[sS] = (shS[0] + f * 22, shS[1] + 50)
     if held_helmet:
-        hands[sS] = (J0['sh' + sS][0] + 16, J0['pelvis'][1] - 30)
-    if hands_in: hands.update(hands_in)
+        hands[sS] = (shS[0] - f * 32, shS[1] + 40)          # about 52 from the shoulder: elbow near 90 degrees
+    for sd, gr in (grips or {}).items():
+        hands[sd] = grip_wrist((gr[0], gr[1]), gr[2]); plan['g' + sd] = gr
+    if hands_in: hands.update({kk: v for kk, v in hands_in.items() if kk in ('F', 'B')})
     J = R.joints(p, f, hands=hands or None)
     pn.push(x, y, k)
     if shadow: pn.ell(f * 6, 3, 50, 9, fill=(20, 14, 10, 70))
@@ -255,62 +322,76 @@ def fig(pn, x, y, k, f=1, p='idle', out='pyrrhus26', expr='neutral', look=(0.7, 
     if O.get('cloak_on'):
         sway = wind * 6 * math.sin(t * 3.1 + x * 0.01)
         C.draw_part(pn, 'cloak_b', nk, (pe[0] + sway, pe[1]), 1, O)
-    # spear first when it runs behind the body (sarissa held low at the right side)
-    gS = None
-    if spear is not None:
-        g = J['ha' + sW]; ang = spear_ang if spear_ang is not None else -math.pi / 2
-        back = spear_back if spear_back is not None else max(40.0, -g[1] + 6)
-        mesh_here(pn, spear_for(spear, back), g[0], g[1], M.rot(0, 0, ang), 1.0, dz=-4)
     if not legs_off:
         _leg(pn, J, 'B', O, f); _leg(pn, J, 'F', O, f)
-    # shield arm behind the scutum is hidden by it
-    if shield == 'scutum': _arm(pn, J, sS, O, f, hand=None)
-    C.draw_part(pn, 'torso', nk, pe, f, O)
-    if O.get('toga'):
-        C.draw_part(pn, 'toga_seat', nk, pe, 1, O)
-    else:
-        if O.get('cloth') and not O.get('bare_chest'): C.draw_part(pn, 'chiton', nk, pe, f, O)
-        if O.get('bare_chest'):       # hip wrap only
-            hip = [(-30, 66), (30, 66), (33, 112), (-33, 112)]
-            pn.poly([(nk[0] + a_, nk[1] + b_) for a_, b_ in hip], fill=O['cloth'], outline=INK, width=2.6)
-            pn.poly([(nk[0] + a_, nk[1] + b_) for a_, b_ in [(-30, 66), (-18, 66), (-20, 112), (-33, 112)]], fill=shade(O['cloth'], .16))
-            pn.line([(nk[0] - 30, nk[1] + 70), (nk[0] + 30, nk[1] + 70)], O['belt'], 4)
-        if O.get('armour'): C.draw_part(pn, O['armour'], nk, pe, f, O)
-    if O.get('cloak_on'): C.draw_part(pn, 'cloak_f', nk, pe, 1, O)
-    # weapon arm and fist over the shaft
-    if spear is not None:
-        _arm(pn, J, sW, O, f, hand=None)
-        el, ha = J['el' + sW], J['ha' + sW]
-        C.draw_part(pn, 'fist', ha, (ha[0] + (ha[0] - el[0]) * .3, ha[1] + 12), f, O)
-    elif shield != 'scutum' and not held_helmet and not (hands_in and sW in hands_in and hands_in.get('fist' + sW)):
-        _arm(pn, J, sW, O, f, hand='hand')
-    elif hands_in and hands_in.get('fist' + sW):
-        _arm(pn, J, sW, O, f, hand='fist')
-    # shield side
-    if shield == 'scutum':
-        el, ha = J['el' + sS], J['ha' + sS]
-        mesh_here(pn, M.get('scutum'), lerp(el[0], ha[0], .55) + 6, lerp(el[1], ha[1], .55) + 4, M.rot(-0.25, 0, 0), 0.62, dz=-30)
-    elif shield == 'pelta':
-        _arm(pn, J, sS, O, f, hand='fist' if spear == 'sarissa' else 'hand')
-        s_ = J['sh' + sS]
-        pn.line([(nk[0] - 16, nk[1] + 2), (s_[0] + 4, s_[1] + 10)], (96, 64, 38), 3.0)      # neck strap (telamon)
-        mesh_here(pn, M.get('pelta'), s_[0] + 4, s_[1] + 22, M.rot(-0.3, 0, 0), 0.62, dz=-30)
-        if spear == 'sarissa':       # the left hand comes out past the rim onto the shaft
-            el, ha = J['el' + sS], J['ha' + sS]
-            C.draw_part(pn, 'fist', ha, (ha[0] + (ha[0] - el[0]) * .3, ha[1] + 12), f, O)
-    elif held_helmet:
+    if shield == 'scutum': _arm(pn, J, sS, O, f, hand=None)       # hidden behind the board, as really held
+    _body(pn, J, O, f, wind, t, x)
+    # ---- props from their grip points, then the hands on top ----
+    if 'sar' in plan:
+        rear, front, axis = plan['sar']
+        ang = math.atan2(axis[1], axis[0])
+        back = (-rear[1]) / max(0.2, -axis[1])                     # butt rests on the ground
+        L = back + (sarissa_cut + 78 if sarissa_cut else 900 - back)
+        if sarissa_cut:
+            mesh_here(pn, M.spear_mesh(L, back, 0, 0, 40, 2.4, with_head=False), rear[0], rear[1], M.rot(0, 0, ang), 1.0)
+            top = (rear[0] + axis[0] * (L - back), rear[1] + axis[1] * (L - back))
+            for o in (0, 9):          # break mark
+                c = (top[0] + axis[0] * (6 + o), top[1] + axis[1] * (6 + o)); nx, ny = -axis[1], axis[0]
+                pn.line([(c[0] - nx * 9, c[1] - ny * 9 + 3), (c[0] - nx * 3, c[1] - ny * 3 - 3), (c[0] + nx * 3, c[1] + ny * 3 + 3), (c[0] + nx * 9, c[1] + ny * 9 - 3)], INK, 2.0)
+            hb = (top[0] + axis[0] * 26, top[1] + axis[1] * 26)
+            mesh_here(pn, M.spear_mesh(84, 0, 60, 7.5, 0, 2.4, with_butt=False), hb[0], hb[1], M.rot(0, 0, ang), 1.0)
+        else:
+            mesh_here(pn, M.spear_mesh(900, back, 60, 7.5, 40), rear[0], rear[1], M.rot(0, 0, ang), 1.0)
+        _arm(pn, J, sW, O, f, hand=None); wrap_grip(pn, J['ha' + sW], axis, f, O)
+        # left arm behind the pelta, pelta on the neck strap and the armband, left fist past the rim on the shaft
         _arm(pn, J, sS, O, f, hand=None)
-        ha = J['ha' + sS]
-        mesh_here(pn, M.get('pyr_helmet'), ha[0] + 8, ha[1] - 18, M.rot(2.4, 0.25, 0.5), 0.55, dz=-20)
-        el = J['el' + sS]
-        C.draw_part(pn, 'hand', ha, (ha[0] + (ha[0] - el[0]), ha[1] + (ha[1] - el[1])), f, O)
+        el, ha = J['el' + sS], J['ha' + sS]
+        s_ = J['sh' + sS]
+        pc = (s_[0] + f * 4, s_[1] + 26)                     # over the left shoulder and upper arm, never the chest centre
+        pn.line([(nk[0] - f * 12, nk[1] + 2), (pc[0] - f * 10, pc[1] - 28)], (96, 64, 38), 3.2)          # telamon
+        mesh_here(pn, M.get('pelta'), pc[0], pc[1], M.rot(-0.3 * f, 0, 0), 0.62, dz=-30)
+        wrap_grip(pn, ha, axis, f, O)
+    elif 'hasta' in plan:
+        g, axis = plan['hasta']; ang = math.atan2(axis[1], axis[0])
+        back = spear_back if spear_back is not None else max(40.0, (-g[1]) / max(0.2, -axis[1]))
+        mesh_here(pn, spear_for('hasta', back), g[0], g[1], M.rot(0, 0, ang), 1.0)
+        _arm(pn, J, sW, O, f, hand=None); wrap_grip(pn, J['ha' + sW], axis, f, O)
+    elif 'g' + sW in plan:
+        gx, gy, axis = plan['g' + sW]
+        _arm(pn, J, sW, O, f, hand=None); wrap_grip(pn, J['ha' + sW], axis, f, O)
+    else:
+        _arm(pn, J, sW, O, f, hand='hand')
+    # shield side
+    if 'sar' in plan:
+        pass
+    elif shield == 'scutum':
+        el, ha = J['el' + sS], J['ha' + sS]
+        mesh_here(pn, M.get('scutum'), lerp(el[0], ha[0], .5) + f * 8, lerp(el[1], ha[1], .5) + 6, M.rot(-0.25 * f, 0, 0), 0.62, dz=-30)
+    elif shield == 'parma':
+        _arm(pn, J, sS, O, f, hand=None)
+        el, ha = J['el' + sS], J['ha' + sS]
+        if rein_to is not None: pn.line([(ha[0] + f * 4, ha[1] + 4), rein_to], (60, 34, 26), 2.4)
+        mesh_here(pn, M.get('pelta'), lerp(el[0], ha[0], .45), lerp(el[1], ha[1], .45) - 4, M.rot(-0.35 * f, 0, 0), 0.46, dz=-30,
+                  overrides={'bronze': 'hide', 'wood': 'hide_back'})
+        wrap_grip(pn, grip_wrist((ha[0] + 0, ha[1] + 8), (0.0, 1.0)), (0.0, 1.0), f, O)
+        rein_to = None
+    elif held_helmet:
+        # upper arm, helmet between the forearm and the ribs, forearm across the helmet's lower edge, hand cupping the rim
+        _arm(pn, J, sS, O, f, hand=None, upper_only=True)
+        el, ha = J['el' + sS], J['ha' + sS]
+        hc = (lerp(el[0], ha[0], 0.45), lerp(el[1], ha[1], 0.45) - 22)
+        mesh_here(pn, M.get('pyr_helmet'), hc[0] + f * 2, hc[1] + 10, M.rot(0.6 * f, 0.18, 0.32 * f), 0.6, dz=-14)
+        _arm(pn, J, sS, O, f, hand=None, fore_only=True)
+        cradle(pn, ha, _unit(-f * 0.5, -1.0), f, O)
+    elif 'g' + sS in plan:
+        gx, gy, axis = plan['g' + sS]
+        _arm(pn, J, sS, O, f, hand=None); wrap_grip(pn, J['ha' + sS], axis, f, O)
     else:
         _arm(pn, J, sS, O, f, hand='hand')
-    if O.get('cloak_on'):          # the drape falls over the left upper arm
-        s_ = J['sh' + sS]
-        pn.poly([(s_[0] - 9, s_[1] - 4), (s_[0] + 11, s_[1] - 2), (s_[0] + 13, s_[1] + 30), (s_[0] - 6, s_[1] + 34)],
-                fill=O['cloak'], outline=INK, width=2.6)
-        pn.poly([(s_[0] - 9, s_[1] - 4), (s_[0] - 2, s_[1] - 3), (s_[0] - 1, s_[1] + 33), (s_[0] - 6, s_[1] + 34)], fill=shade(O['cloak'], .16))
+    if rein_to is not None:     # the rein runs from the fist; drawn after so it reads as held
+        ha = J['ha' + sS]
+        pn.line([ha, rein_to], (60, 34, 26), 2.4)
+    if O.get('cloak_on'): _cloak_drape(pn, J, sS, O)
     head(pn, J, O, f, p, expr, look, blink, t)
     pn.pop()
     W_ = lambda pt: (x + pt[0] * k, y + pt[1] * k)
@@ -318,35 +399,45 @@ def fig(pn, x, y, k, f=1, p='idle', out='pyrrhus26', expr='neutral', look=(0.7, 
 
 SEAT = dict(torso=0, head=0, uaF=12, faF=40, uaB=-12, faB=-40, thF=86, shF=-4, thB=-86, shB=4)   # seated, thighs toward camera
 
-def appius_in_litter(pn, x, y, k, t=0.0, speak=0.0, expr='determined', bearers=True, step=0.0):
-    """Appius seated in the litter, carried by his two sons (BM-P075). The litter is shown sideways with front on
-    bearers (simplification, as BM-P023). speak 0..1 raises his right hand. y is the ground line."""
+def appius_in_litter(pn, x, y, k, t=0.0, speak=0.0, expr='determined', bearers=True, step=0.0, span=400.0, sag=4.0):
+    """Appius seated in the litter, carried by his two sons (BM-P075). Shown sideways with front on bearers
+    (simplification, as BM-P023). The poles run between the bearers' inner hands only (they end at the bearers, never
+    through them), fists wrapped over them, thumbs on top, and bow a little under the weight. speak 0..1 raises his
+    right hand. y is the ground line."""
     pn.push(x, y, k)
     lift = 2.5 * math.sin(step * math.pi * 2)
-    if bearers:
-        for i, (bx, o) in enumerate(((-200, 'son26a'), (200, 'son26b'))):
-            ph = step + i * 0.5
-            pp = R.pose('idle', torso=2, thF=8 * math.sin(ph * 2 * math.pi), thB=-8 * math.sin(ph * 2 * math.pi), shF=4, shB=-4)
-            fig(pn, bx, 0, 1.0, 1, pp, o, 'determined', t=t,
-                hands_in={'F': (34, -150), 'B': (-34, -150), 'fistF': True, 'fistB': True})
-    # litter on the poles at the bearers' hand height
-    mesh_here(pn, M.get('litter'), 0, -168 + lift, M.rot(0.0, 0.12, 0), 1.0, dz=-10)
-    # Appius seated in the chair (front on), feet on the seat box edge
-    J = R.joints(R.pose('idle', torso=-2, uaF=14 + 120 * speak, faF=6 + 40 * speak, thF=0, thB=0), 1)
-    pn.push(0, -168 + lift - 44, 1.0)
-    O = C.OUT2['appius26']; nk, pe = (0, -100), (0, 0)
+    hy = -150 + lift
+    xs = (-span / 2, span / 2)
+    pts_near = [(lerp(xs[0] + 34, xs[1] - 34, i / 12), hy + sag * math.sin(math.pi * i / 12)) for i in range(13)]
+    pts_far = [(px, py - 9) for px, py in pts_near]
+    # far pole, litter chair, Appius, near pole: the chair sits on the poles
+    pn.line(pts_far, INK, 9); pn.line(pts_far, (112, 78, 46), 6)
+    mesh_here(pn, _litter_chair(), 0, hy - 30 + sag, M.rot(0.0, 0.12, 0), 1.0, dz=-10)
+    O = C.OUT2['appius26']
+    pn.push(0, hy - 74 + sag, 1.0)
+    nk, pe = (0, -100), (0, 0)
     C.draw_part(pn, 'torso', nk, pe, 1, O)
     C.draw_part(pn, 'toga_seat', nk, pe, 1, O)
-    Jh = {'neck': nk, 'shF': (28, -100 + R.SHO_Y), 'shB': (-28, -100 + R.SHO_Y)}
+    # right arm (screen left): rises when he speaks; left hand rests on the toga at the lap
+    sB = (-28, -100 + R.SHO_Y)
     a1 = math.radians(14 + 120 * speak); a2 = math.radians(20 + 70 * speak)
-    sB = Jh['shB']; el = (sB[0] - math.sin(a1) * 38.5, sB[1] + math.cos(a1) * 38.5); ha = (el[0] - math.sin(a2) * 37, el[1] + math.cos(a2) * 37)
-    C.draw_part(pn, 'upper_arm', sB, el, 1, O); C.draw_part(pn, 'forearm', el, ha, 1, O)
-    C.draw_part(pn, 'hand', ha, (ha[0] + (ha[0] - el[0]), ha[1] + (ha[1] - el[1])), 1, O)
-    sF = Jh['shF']; elF = (sF[0] + 6, sF[1] + 36); haF = (sF[0] - 2, sF[1] + 70)
-    C.draw_part(pn, 'hand', haF, (haF[0], haF[1] + 12), 1, O)
-    hd = {'head': (0, -100 - 46)}
-    head(pn, hd, O, 1, dict(torso=0, head=0), expr, (0, 0), 1.0, t)
-    pn.pop(); pn.pop()
+    el = (sB[0] - math.sin(a1) * 38.5, sB[1] + math.cos(a1) * 38.5); ha = (el[0] - math.sin(a2) * 37, el[1] + math.cos(a2) * 37)
+    Jx = {'shB': sB, 'elB': el, 'haB': ha}
+    _arm(pn, Jx, 'B', O, 1, hand='hand')
+    sF = (28, -100 + R.SHO_Y); elF = (36, -66); haF = (14, -40)
+    _arm(pn, {'shF': sF, 'elF': elF, 'haF': haF}, 'F', O, 1, hand=None); cradle(pn, haF, (-1.0, 0.2), 1, O)
+    head(pn, {'head': (0, -146)}, O, 1, dict(torso=0, head=0), expr, (0, 0), 1.0, t)
+    pn.pop()
+    pn.line(pts_near, INK, 10); pn.line(pts_near, (150, 108, 66), 7)
+    for px, py in pts_near[2::3]: pn.line([(px - 4, py - 1), (px + 6, py - 1)], (112, 78, 46), 1.2)   # grain
+    if bearers:
+        for i, (bx, o) in enumerate(((xs[0], 'son26a'), (xs[1], 'son26b'))):
+            ph = step + i * 0.5
+            pp = R.pose('idle', torso=2, thF=8 * math.sin(ph * 2 * math.pi), thB=-8 * math.sin(ph * 2 * math.pi), shF=4, shB=-4)
+            inner = 'F' if i == 0 else 'B'                 # the hand nearer the litter grips the pole end
+            gx = (pts_near[0][0] if i == 0 else pts_near[-1][0]) - bx
+            fig(pn, bx, 0, 1.0, 1, pp, o, 'determined', t=t, grips={inner: (gx, hy, (1.0, 0.0) if i == 0 else (-1.0, 0.0))})
+    pn.pop()
 
 # ---------------- war elephant (BM-P072), detailed 2D animal ----------------
 EL = (128, 124, 122); EL_D = (104, 100, 100); EL_L = (150, 146, 142); IVORY = (236, 226, 200); NAIL = (214, 204, 186)
@@ -468,16 +559,20 @@ def war_elephant(pn, x, y, k, f=1, ph=0.0, walk=0.0, trunk=0.0, ear=0.0, tower=T
         pn.poly([(-30, -34), (30, -34), (33, 4), (-33, 4)], fill=O['cloth'], outline=INK, width=2.6)
         pn.line([(-30, -30), (30, -30)], O['belt'], 4)
         sR = (-f * 28, -100 + R.SHO_Y); sL = (f * 28, -100 + R.SHO_Y)
-        elR = (sR[0] + f * 4, sR[1] + 36); haR = (sR[0] + f * 30, sR[1] + 42)
-        pn.line([(haR[0] - f * 6, haR[1] + 12), (haR[0] + f * 54, haR[1] - 30)], INK, 6)
-        pn.line([(haR[0] - f * 6, haR[1] + 12), (haR[0] + f * 54, haR[1] - 30)], (150, 108, 66), 3.4)
-        gx, gy = haR[0] + f * 54, haR[1] - 30
-        pn.line([(gx, gy), (gx + f * 9, gy - 5), (gx + f * 5, gy + 7)], (112, 116, 124), 3.0)     # ankus point and hook
-        C.draw_part(pn, 'upper_arm', sR, elR, 1, O); C.draw_part(pn, 'forearm', elR, haR, 1, O)
-        C.draw_part(pn, 'fist', haR, (haR[0] + f * 10, haR[1] + 8), 1, O)
-        elL = (sL[0] + f * 4, sL[1] + 34); haL = (sL[0] + f * 10, sL[1] + 64)
-        C.draw_part(pn, 'upper_arm', sL, elL, 1, O); C.draw_part(pn, 'forearm', elL, haL, 1, O)
-        C.draw_part(pn, 'fist', haL, (haL[0], haL[1] + 12), 1, O)
+        # goad (ankus) gripped by the right fist: the stick's centreline runs through the grip point
+        ax = _unit(f * 54, -42); grip = (sR[0] + f * 34, sR[1] + 40)
+        J2 = R.joints(R.pose('idle'), 1, hands={'B' if f == 1 else 'F': grip_wrist(grip, ax)})
+        # rebuild the right arm from the shoulder with two bone IK so the segment lengths stay fixed
+        e1, h1 = R.ik(sR[0], sR[1], *grip_wrist(grip, ax), R.L['ua'], R.L['fa'], -f)
+        a0 = (grip[0] - ax[0] * 18, grip[1] - ax[1] * 18); a1_ = (grip[0] + ax[0] * 58, grip[1] + ax[1] * 58)
+        pn.line([a0, a1_], INK, 6); pn.line([a0, a1_], (150, 108, 66), 3.4)
+        pn.line([a1_, (a1_[0] + f * 9, a1_[1] - 5), (a1_[0] + f * 5, a1_[1] + 7)], (112, 116, 124), 3.0)     # point and hook
+        _arm(pn, {'shB': sR, 'elB': e1, 'haB': h1}, 'B', O, 1, hand=None); wrap_grip(pn, h1, ax, 1, O)
+        # left hand on the neck rope, the rope visible from the fist down round the neck
+        gl = (sL[0] + f * 10, sL[1] + 70)
+        e2, h2 = R.ik(sL[0], sL[1], *grip_wrist(gl, (0.0, 1.0)), R.L['ua'], R.L['fa'], f)
+        pn.line([(gl[0] - f * 20, gl[1] - 6), gl, (gl[0] + f * 26, gl[1] + 40)], (176, 150, 100), 2.6)
+        _arm(pn, {'shF': sL, 'elF': e2, 'haF': h2}, 'F', O, 1, hand=None); wrap_grip(pn, h2, (0.0, 1.0), 1, O)
         head(pn, {'head': (0, -146)}, O, f, dict(torso=0, head=0), mahout_expr, (0.7 * f, 0), 0.0, t)
         pn.pop()
     pn.pop()
@@ -507,9 +602,9 @@ def cav_horse(pn, x, y, k, f=1, u=0.0, ph=0.0, t=0.0, expr=None):
         def rider(pn2):
             pn2.push(8 * ff, -212, 0.8)
             pp = R.pose('hold', torso=-8 if deg > 10 else 2, thF=70, shF=-30, thB=64, shB=-34)
+            mouth = ((196 * ff - 8 * ff) / 0.8, (-212 + 212) / 0.8 - 72 + (-30 if deg > 10 else 0))
             fig(pn2, 0, 72, 1.0, ff, pp, 'rcav26', expr or ('terrified' if deg > 10 else 'neutral'), t=t, shadow=False,
-                spear='hasta', spear_ang=-math.pi / 2 - 0.15 * ff, spear_back=120, spear_hand=(20, -96),
-                hands_in={('F' if ff == 1 else 'B'): (ff * 26, -96)})
+                spear='hasta', spear_ang=-math.pi / 2 - 0.15 * ff, spear_back=120, spear_hand=(20, -120), shield='parma', rein_to=mouth)
             pn2.pop()
         # saddle cloth only, no stirrups (Polybius 6.25)
         PR.horse(pn_, 0, 0, 0.62, ff, ph, 1.0 if turn > 0 else 0.0, saddle=False, stirrup=False, rider_near=None, col=(120, 84, 56),

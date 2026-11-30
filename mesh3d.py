@@ -432,19 +432,23 @@ def pelta_mesh(r=50.0, depth=7.0, seg=36):
     m.dot((0, 0, -depth - .4), 3.0, 'bronze', (0, 0, -1))
     return m.done()
 
-def spear_mesh(L=900.0, grip=280.0, head=56.0, hw=7.0, butt=34.0, r=2.4):
+def spear_mesh(L=900.0, grip=280.0, head=56.0, hw=7.0, butt=34.0, r=2.4, with_head=True, with_butt=True):
     """Generic spear along +X, origin at the grip: sarissa (BM-P001, about 6 m at L 900, grip about 4 cubits from the
     butt, Polybius 18.29) or the Roman thrusting spear (BM-P073, about 2 m at L 310). Iron leaf head with socket,
     bronze butt spike."""
     m = Mesh(); n = 8
     x0, x1 = -grip + butt, L - grip - head - 12
     def ring(x, rr): return [(x, rr * math.sin(2 * math.pi * i / n), rr * math.cos(2 * math.pi * i / n)) for i in range(n)]
+    if not with_head: x1 = L - grip
+    if not with_butt: x0 = -grip
     _loft(m, [ring(x0, r), ring(x1, r * 0.9)], 'shaft')
+    if not with_head and not with_butt: return m.done()
     secs = [ring(x1, r + .6), ring(x1 + 12, r + .3)]
     for t, w in ((0.0, 2.6), (0.22, hw), (0.55, hw * .9), (0.85, 2.6), (1.0, 0.25)):
         x = x1 + 12 + head * t; th = max(0.25, 1.6 * (1 - t) + .3)
         secs.append([(x, w * math.sin(2 * math.pi * i / n), th * math.cos(2 * math.pi * i / n)) for i in range(n)])
-    _loft(m, secs, 'iron')
+    if with_head: _loft(m, secs, 'iron')
+    if not with_butt: return m.done()
     secs = []
     for t, w in ((0.0, 3.0), (0.2, 3.4), (0.3, 2.8), (1.0, 0.3)):
         x = x0 - butt * t; secs.append([(x, w, 0), (x, 0, w), (x, -w, 0), (x, 0, -w)])
@@ -455,7 +459,7 @@ def spear_mesh(L=900.0, grip=280.0, head=56.0, hw=7.0, butt=34.0, r=2.4):
     m.face(rr[0], 'bronze'); m.face(rr[-1][::-1], 'bronze')
     return m.done()
 
-def litter_mesh(w=78.0, d=70.0, pole=440.0):
+def litter_mesh(w=78.0, d=70.0, pole=440.0, poles=True):
     """Open litter chair (BM-P075): seat box with a back and arm rails on two long carrying poles along X.
     Object space: seat top at Y 0, poles at Y 8, centre at the origin, back toward +Z."""
     m = Mesh()
@@ -467,7 +471,7 @@ def litter_mesh(w=78.0, d=70.0, pole=440.0):
     box(-w / 2, -86, d / 2 - 8, w / 2, 0, d / 2, 'wood_l')            # back
     for sx in (-1, 1):
         box(sx * w / 2 - (6 if sx > 0 else 0), -34, -d / 2, sx * w / 2 + (0 if sx > 0 else 6), 0, d / 2, 'wood_l')   # arm rails
-        box(-pole / 2, 14, sx * (d / 2 + 4) - 4, pole / 2, 22, sx * (d / 2 + 4) + 4, 'wood_d')                       # poles
+        if poles: box(-pole / 2, 14, sx * (d / 2 + 4) - 4, pole / 2, 22, sx * (d / 2 + 4) + 4, 'wood_d')                       # poles
     return m.done()
 
 _BUILD.update({'pyr_helmet': pyrrhus_helmet_mesh, 'scutum': scutum_mesh, 'pelta': pelta_mesh,
