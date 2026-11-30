@@ -309,13 +309,14 @@ def s5(t):
     sc.ground((212, 194, 150), (200, 182, 138)); sc.tufts(60, -2000, 2000, 600, 6000, (150, 140, 96), seed=4)
     t0 = SHOTS[4][0]; ph = (t - t0) * 0.55
     X = lerp(520, 200, sm((t - t0) / 1.7)); tr = sm((t - on('elephants') + 0.15) / 0.3)
-    def el(pn, sx, sy, k): war_elephant(pn, sx, sy, k, -1, ph=ph, walk=1.0, trunk=tr, t=t, ear=0.3 * tr)
+    nz = EM.pop_env(t, on('elephants'), hold=0.9)
+    def el(pn, sx, sy, k): war_elephant(pn, sx, sy, k, -1, ph=ph, walk=1.0, trunk=tr, t=t, ear=0.3 * tr, noise=nz)
     sc.card(X, 1900, el)
     def ship(pn, sx, sy, k):        # the transport's hull and ramp behind
         pn.poly([(sx + 200 * k, sy - 260 * k), (sx + 1500 * k, sy - 300 * k), (sx + 1500 * k, sy - 40 * k), (sx + 300 * k, sy - 60 * k)], fill=(122, 88, 56), outline=INK, width=3 * k)
         pn.poly([(sx + 260 * k, sy - 230 * k), (sx - 120 * k, sy), (sx - 40 * k, sy), (sx + 320 * k, sy - 210 * k)], fill=(160, 120, 76), outline=INK, width=3 * k)
     sc.card(500, 2600, ship)
-    cam = frame_cam(250, 1900, -640, 40, 330, 1250, hy=1180)
+    cam = frame_cam(120, 1900, -660, 40, 330, 1250, hy=1180)
     im = sc.render(cam).convert('RGBA'); qbox('subject', 200, 300, 900, 1250)
     return im
 
@@ -387,7 +388,7 @@ def s8(t):
     """FS: the horse rears about its hind hooves, then bolts (rear_and_bolt recipe), Dutch angle."""
     t0 = SHOTS[7][0]; u = clamp((t - t0) / 0.9)
     im = heraclea(t, frame_cam(-60, 1500, -560, 40, 360, 1270, hy=1050),
-                  horses=[(-40, 1500, 1, u, dict(ph=t * 1.8))],
+                  horses=[(-40, 1500, 1, u, dict(ph=t * 1.8, noise=EM.pop_env(t, on('they') - 0.05, hold=0.7)))],
                   elephants=[(1100, 3300, -1, dict(trunk=1.0, ear=1.0, eye='wild'))])
     im = im.rotate(-6, resample=Image.BICUBIC, center=(540, 900), fillcolor=(236, 224, 190, 255))
     qbox('subject', 180, 420, 900, 1270)
@@ -421,15 +422,17 @@ def s10(t):
 def s11(t):
     """High angle at dusk: Pyrrhus small among his fallen officers (no gore)."""
     sc = W25.Scene((120, 96, 120), (232, 170, 124)); plain(sc, 'summer', seed=6)
-    for i, (X, Z, o) in enumerate(((-330, 2500, 'epi26b'), (330, 2550, 'epi26a'), (0, 2350, 'epi26b'))):
-        def dead(pn, sx, sy, k, o=o, i=i):
-            A.draw_rotated(pn, sx, sy, 84 * (1 if i % 2 else -1), lambda pn_: fig(pn_, sx, sy, k, 1, R.pose('idle', uaF=30, uaB=-24), o, 'exhausted', blink=1.0, shadow=False, weight=None))
+    for i, (X, Z, o) in enumerate(((-250, 2250, 'epi26b'), (250, 2550, 'epi26a'), (-230, 2900, 'epi26b'))):
+        def dead(pn, sx, sy, k, o=o, i=i):        # lying flat on the back, limbs slack, X eyes (cartoon dead), no wounds
+            sd = 1 if i % 2 else -1
+            A.draw_rotated(pn, sx, sy - 24 * k, 90 * sd, lambda pn_: fig(pn_, sx, sy - 24 * k, k, 1, R.pose('idle', uaF=34, faF=40, uaB=-30, faB=-36, thF=8, thB=-12),
+                                                                     o, 'dead', shadow=False, weight=None))
         sc.card(X, Z, dead)
     def helm(pn, sx, sy, k): pn.ell(sx, sy - 20 * k, 50 * k, 30 * k, fill=(196, 150, 72), outline=INK, width=3 * k)
-    sc.card(160, 2300, helm)
-    Fig(sc, 20, 2800, 'pyrrhus26', -1, p=R.pose('idle', torso=4, head=12), expr='worried', look=(0, 0.8))
+    sc.card(330, 2300, helm)
+    Fig(sc, 140, 3150, 'pyrrhus26', -1, p=R.pose('idle', torso=4, head=12), expr='worried', look=(0, 0.8))
     u = sm((t - SHOTS[10][0]) / 2.0)
-    cam = W25.Cam3(20, -640 - 60 * u, 250 - 150 * u, 0, 3600, 100)
+    cam = W25.Cam3(40, -820 - 60 * u, -250 - 150 * u, 0, 3600, 80)
     im = sc.render(cam).convert('RGBA'); qbox('subject', 260, 500, 860, 1260)
     return im
 

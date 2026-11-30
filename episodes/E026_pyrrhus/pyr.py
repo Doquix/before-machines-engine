@@ -476,7 +476,7 @@ CLOTH = (150, 40, 36); CLOTH_T = (212, 170, 80)
 from props import smooth, _taper
 
 def war_elephant(pn, x, y, k, f=1, ph=0.0, walk=0.0, trunk=0.0, ear=0.0, tower=True, mahout=True, t=0.0, eye='calm',
-                 crew_out=('epi26a', 'epi26b'), mahout_expr='determined'):
+                 crew_out=('epi26a', 'epi26b'), mahout_expr='determined', noise=0.0):
     """Asian war elephant with saddle cloth, small wooden tower and mahout (Capena plate, Villa Giulia 23949).
     Side view facing f. ph: walk phase 0..1, walk: 0 stands, 1 walks. trunk: 0 hangs, 1 raised (trumpeting).
     ear: 0..1 flare. eye: 'calm' or 'wild'. y is the ground line. About 2.7 m at the shoulder (416 units)."""
@@ -584,6 +584,10 @@ def war_elephant(pn, x, y, k, f=1, ph=0.0, walk=0.0, trunk=0.0, ear=0.0, tower=T
         nx, ny = -ty / n, tx / n; w = lerp(28, 9, i / len(sp))
         pn.line([(sp[i][0] - nx * w, sp[i][1] - ny * w), (sp[i][0] + nx * w, sp[i][1] + ny * w)], shade(EL, .22), 1.2)
     e_ = tp[-1]; pn.ell(X(e_[0]), e_[1], 11, 8, fill=EL_D, outline=INK, width=2.2)
+    if noise > 0.01:          # trumpeting: sound lines open from the trunk tip
+        import emphasis as EM_
+        dvx, dvy = X(tp[-1][0]) - X(tp[-2][0]), tp[-1][1] - tp[-2][1]
+        EM_.sound_lines(pn, X(e_[0]), e_[1], math.degrees(math.atan2(dvy, dvx)), 1.0, noise, t)
     pn.line([(X(e_[0]) + f * 8, e_[1] - 4), (X(e_[0]) + f * 16, e_[1] - 8)], INK, 2.4)        # the one finger at the tip
     # eye: almond with iris, pupil and highlight (detailed animal rule); 'wild' shows the white
     ex, ey = X(338), -408 + bob
@@ -661,7 +665,7 @@ def rear_and_bolt(u):
 def ease_io(x): x = clamp(x); return x * x * (3 - 2 * x)
 
 HS = 1.0
-def cav_horse(pn, x, y, k, f=1, u=0.0, ph=0.0, t=0.0, expr=None, gallop=None, col=(120, 84, 56), out='rcav26'):
+def cav_horse(pn, x, y, k, f=1, u=0.0, ph=0.0, t=0.0, expr=None, gallop=None, col=(120, 84, 56), out='rcav26', noise=0.0):
     """Roman cavalryman on his horse (BM-P074): saddle cloth, no stirrups, reins and light shield in the left hand,
     spear upright in the right. u: rear_and_bolt progress (0 = calm)."""
     deg, turn = rear_and_bolt(u) if u > 0 else (0.0, 0.0)
@@ -681,6 +685,9 @@ def cav_horse(pn, x, y, k, f=1, u=0.0, ph=0.0, t=0.0, expr=None, gallop=None, co
         pn_.poly([(ff * -46, -214), (ff * 50, -216), (ff * 54, -168), (ff * -50, -166)], fill=(150, 52, 40), outline=INK, width=2.4)
         pn_.line([(ff * -46, -176), (ff * 52, -178)], (212, 170, 80), 3)
         rider(pn_)
+        if noise > 0.01:      # whinny: sound lines from the open mouth, travelling up and forward
+            import emphasis as EM_
+            EM_.sound_lines(pn_, ff * 238, -248, -35 if ff > 0 else -145, 0.9, noise, t)
         pn_.pop()
     pn.push(x, y, k)
     A.draw_rotated(pn, -ff * 150 * HS, 0, ff * deg, draw)

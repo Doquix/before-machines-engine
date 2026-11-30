@@ -165,7 +165,23 @@ def forehead_curl(pn, f, hair, r=36):
     pn.line(pts, INK, 6.6)
     pn.line(pts, hair, 3.2)
 
+def dead_face(pn, f, beard=None, beard_style=None, r=36):
+    """Cartoon convention for dead (user rule from E026): X eyes, no brows, a slack small mouth, tongue just out.
+    No blood, no wounds."""
+    ex0 = f * 2.0
+    for side in (-1, 1):
+        cx, cy = ex0 + side * 13.5, -2
+        pn.line([(cx - 6.5, cy - 6.5), (cx + 6.5, cy + 6.5)], INK, 3.4)
+        pn.line([(cx - 6.5, cy + 6.5), (cx + 6.5, cy - 6.5)], INK, 3.4)
+    pn.arc(f * 3.5, 6.5, 2.2, 200 if f > 0 else -20, 340 if f > 0 else 120, INK, 1.8)
+    if beard:
+        patch = R.facial_hair(pn, f, beard_style or 'full', beard, r, True, True)
+        pn.ell(f * 1.5, 15.5, patch[0], patch[1], fill=R.FACE_SKIN or SKIN)
+    pn.line([(f * 1.5 - 7, 17), (f * 1.5 + 7, 16)], INK, 2.6)
+    pn.ell(f * 1.5 + 3, 20, 3.6, 4.4, fill=(214, 96, 96), outline=INK, width=1.4)
+
 def face2(pn, f, expr='neutral', look=(0.6, 0), blink=0.0, r=36, beard=None, beard_style=None, t=0.0, mark=None, hair=(60, 44, 32)):
+    if expr == 'dead': return dead_face(pn, f, beard, beard_style, r)
     sp = SPEC.get(expr, SPEC['neutral'])
     if sp['look'] is not None: look = sp['look']
     ex0 = f * 2.0

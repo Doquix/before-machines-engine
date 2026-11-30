@@ -153,3 +153,19 @@ def glow(draw_fn, s, color=YELLOW, line=9, halo=30, inner=0.28):
         lit.putalpha(a.point(lambda v: int(v * inner * s)))
         out.alpha_composite(lit)
     return out
+
+
+def sound_lines(pn, x, y, ang, s, p, t=0.0):
+    """Cartoon noise lines (user rule from E026): when an animal trumpets, whinnies or roars, three short curved
+    sound arcs open away from the mouth or trunk, plus a fan of short radial strokes, popping on with the sound and
+    jittering a little while it lasts. ang: direction the sound travels (degrees, 0 = screen right, 90 = down).
+    p: envelope 0..1 (use pop_env). Ink lines, never a filled starburst."""
+    if p <= 0.01: return
+    a0 = math.radians(ang); j = 1.0 + 0.06 * math.sin(t * 40)
+    for i, rr in enumerate((34, 58, 84)):
+        r_ = rr * s * j * (0.6 + 0.4 * p)
+        pts = [(x + r_ * math.cos(a0 + math.radians(d)), y + r_ * math.sin(a0 + math.radians(d))) for d in range(-34, 35, 6)]
+        pn.line(pts, INK, max(2.0, (7 - i * 1.4) * s * p))
+    for d in (-55, -20, 20, 55):
+        b = a0 + math.radians(d); r0, r1 = 100 * s, (100 + 34 * p) * s * j
+        pn.line([(x + r0 * math.cos(b), y + r0 * math.sin(b)), (x + r1 * math.cos(b), y + r1 * math.sin(b))], INK, max(2.0, 5 * s * p))
