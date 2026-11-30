@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.pat
 if ROOT not in sys.path: sys.path.insert(0, ROOT)
 from lib import *
 import numpy as np
-import rig as R, rig_cutout as C, faces as F2, mesh3d as M, world25 as W25
+import rig as R, rig_cutout as C, faces as F2, mesh3d as M, world25 as W25, anatomy as AN
 from detail import shade, light
 
 FLAT = W25.Cam3(0, 0, -3600, 0, F=3600, horizon=0, cx=0)
@@ -276,8 +276,8 @@ def _cloak_drape(pn, J, side, O):
     pn.poly([(s_[0] - 9, s_[1] - 4), (s_[0] - 2, s_[1] - 3), (s_[0] - 1, s_[1] + 33), (s_[0] - 6, s_[1] + 34)], fill=shade(O['cloak'], .16))
 
 def fig(pn, x, y, k, f=1, p='idle', out='pyrrhus26', expr='neutral', look=(0.7, 0), blink=0.0, t=0.0, shadow=True,
-        shield=None, spear=None, spear_ang=None, spear_hand=(36, -130), spear_back=None, held_helmet=False, hands_in=None,
-        wind=0.0, legs_off=False, sarissa_tilt=12.0, sarissa_cut=None, grips=None, rein_to=None):
+        shield=None, spear=None, spear_ang=None, spear_hand=(36, -108), spear_back=None, held_helmet=False, hands_in=None,
+        wind=0.0, legs_off=False, sarissa_tilt=6.0, sarissa_cut=None, grips=None, rein_to=None, weight='auto', load=False):
     """One E026 figure on the cutout rig v2, front on, with every held object driven from its grip point.
     spear 'hasta': one hand grip (anatomical right = screen left when f = 1), shaft through the fist, butt on the ground.
     spear 'sarissa' with shield 'pelta': two hand grip on one line, rear hand low at the hip, forward hand higher, shaft
@@ -293,6 +293,10 @@ def fig(pn, x, y, k, f=1, p='idle', out='pyrrhus26', expr='neutral', look=(0.7, 
     if isinstance(p, str): p = R.POSES[p]
     p = dict(p); p['torso'] = p.get('torso', 0) + 1.0 * math.sin(t * 2.3 + x * 0.011)
     sS = 'F' if f == 1 else 'B'; sW = 'B' if sS == 'F' else 'F'      # shield side (anatomical left) is screen right
+    if load: p = AN.bear_load(p)
+    if weight == 'auto': weight = None if (legs_off or load) else ('F' if int(abs(x)) // 7 % 2 else 'B')
+    if weight: p = AN.contrapposto(p, weight)
+    p = AN.limit_pose(p)
     J0 = R.joints(p, f); hands = {}; plan = {}
     shW, shS, pel = J0['sh' + sW], J0['sh' + sS], J0['pelvis']
     if spear == 'sarissa':
@@ -304,8 +308,9 @@ def fig(pn, x, y, k, f=1, p='idle', out='pyrrhus26', expr='neutral', look=(0.7, 
     elif spear == 'hasta':
         ang = spear_ang if spear_ang is not None else -math.pi / 2
         axis = (math.cos(ang), math.sin(ang))
-        g = (shW[0] - f * 8, spear_hand[1] if spear_hand else -130)
+        g = (shW[0] - f * 6, spear_hand[1] if spear_hand else -108)
         hands[sW] = grip_wrist(g, axis); plan['hasta'] = (g, axis)
+        hands['el' + sW] = (shW[0] - f * 4, shW[1] + 37)          # upper arm at the side, forearm toward the camera
     if shield == 'scutum':
         hands[sS] = (shS[0] + f * 10, shS[1] + 44)
     if shield == 'parma':
@@ -314,8 +319,8 @@ def fig(pn, x, y, k, f=1, p='idle', out='pyrrhus26', expr='neutral', look=(0.7, 
         hands[sS] = (shS[0] - f * 32, shS[1] + 40)          # about 52 from the shoulder: elbow near 90 degrees
     for sd, gr in (grips or {}).items():
         hands[sd] = grip_wrist((gr[0], gr[1]), gr[2]); plan['g' + sd] = gr
-    if hands_in: hands.update({kk: v for kk, v in hands_in.items() if kk in ('F', 'B')})
-    J = R.joints(p, f, hands=hands or None)
+    if hands_in: hands.update({kk: v for kk, v in hands_in.items() if kk in ('F', 'B', 'elF', 'elB')})
+    J = AN.joints(p, f, hands=hands or None)
     pn.push(x, y, k)
     if shadow: pn.ell(f * 6, 3, 50, 9, fill=(20, 14, 10, 70))
     nk, pe = J['neck'], J['pelvis']
@@ -368,7 +373,8 @@ def fig(pn, x, y, k, f=1, p='idle', out='pyrrhus26', expr='neutral', look=(0.7, 
         pass
     elif shield == 'scutum':
         el, ha = J['el' + sS], J['ha' + sS]
-        mesh_here(pn, M.get('scutum'), lerp(el[0], ha[0], .5) + f * 8, lerp(el[1], ha[1], .5) + 6, M.rot(-0.25 * f, 0, 0), 0.62, dz=-30)
+        s_ = J['sh' + sS]       # the board hangs close against the left side, the upper arm going in behind its top edge
+        mesh_here(pn, M.get('scutum'), s_[0] + f * 16, s_[1] + 58, M.rot(-0.25 * f, 0, 0), 0.62, dz=-30)
     elif shield == 'parma':
         _arm(pn, J, sS, O, f, hand=None)
         el, ha = J['el' + sS], J['ha' + sS]
@@ -439,7 +445,7 @@ def appius_in_litter(pn, x, y, k, t=0.0, speak=0.0, expr='determined', bearers=T
             pp = R.pose('idle', torso=2, thF=8 * math.sin(ph * 2 * math.pi), thB=-8 * math.sin(ph * 2 * math.pi), shF=4, shB=-4)
             inner = 'F' if i == 0 else 'B'                 # the hand nearer the litter grips the pole end
             gx = (pts_near[0][0] if i == 0 else pts_near[-1][0]) - bx
-            fig(pn, bx, 0, 1.0, 1, pp, o, 'determined', t=t, grips={inner: (gx, hy, (1.0, 0.0) if i == 0 else (-1.0, 0.0))})
+            fig(pn, bx, 0, 1.0, 1, pp, o, 'determined', t=t, load=True, grips={inner: (gx, hy, (1.0, 0.0) if i == 0 else (-1.0, 0.0))})
     pn.pop()
 
 # ---------------- war elephant (BM-P072), detailed 2D animal ----------------
