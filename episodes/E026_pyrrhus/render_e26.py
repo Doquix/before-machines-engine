@@ -171,6 +171,17 @@ def mini(pn, x, y, k, side='rome', spear='up', lean=0.0, f=1, seed=0):
         pn.circ(24, -150, 34, fill=c['shield'], outline=INK, width=3); pn.circ(24, -150, 6, fill=light(c['shield'], .2))
     pn.pop()
 
+ROME_OUT = ('rleg26a', 'rleg26b', 'rleg26c'); EPI_OUT = ('epi26a', 'epi26b')
+def soldier(pn, x, y, k, side, f, i, expr='determined', armed=True):
+    """A formation soldier drawn with the same rig, kit and anatomy as every other character (never a flat token)."""
+    t = CUR['t']
+    if side == 'rome':
+        fig(pn, x, y, k, f, R.pose('idle', torso=1), ROME_OUT[i % 3], expr, t=t + i, blink=blink(i * 37.0),
+            shield='scutum' if armed else None, spear='hasta' if armed else None, spear_ang=-math.pi / 2 - 0.12)
+    else:
+        fig(pn, x, y, k, f, R.pose('idle', torso=1), EPI_OUT[i % 2], expr, t=t + i, blink=blink(i * 37.0),
+            shield='pelta' if armed else None, spear='sarissa' if armed else None)
+
 def rank(sc, side, X0, X1, Z, n, spear='up', f=1, jitter=0.0, back=0.0, seed=1, fall=0.0):
     rnd = random.Random(seed)
     offs = [(rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.random()) for _ in range(n)]
@@ -181,10 +192,11 @@ def rank(sc, side, X0, X1, Z, n, spear='up', f=1, jitter=0.0, back=0.0, seed=1, 
             p = cam.proj(X, 0, Zi)
             if not p: continue
             ff = -f if (fall > 0 and offs[i][2] < fall * 2.4) else f        # men turning to run
-            if fall > 0 and offs[i][2] < fall:
-                A.draw_rotated(pn, p[0], p[1], 70 * (1 if offs[i][0] > 0 else -1), lambda pn_, p=p, i=i: mini(pn_, p[0], p[1], p[2], side, 'none', f=f, seed=i))
+            if fall > 0 and offs[i][2] < fall:      # knocked down in the rout (not dead): thrown on their backs, afraid
+                A.draw_rotated(pn, p[0], p[1] - 24 * p[2], 90 * (1 if offs[i][0] > 0 else -1),
+                               lambda pn_, p=p, i=i: soldier(pn_, p[0], p[1] - 24 * p[2], p[2], side, f, i, expr='terrified', armed=False))
             else:
-                mini(pn, p[0], p[1], p[2], side, spear if ff == f else 'none', f=ff, seed=i)
+                soldier(pn, p[0], p[1], p[2], side, ff, i, expr='terrified' if ff != f else 'determined', armed=(ff == f))
     sc.group((X0 + X1) / 2, Z, draw)
 
 # ---------------- scenery ----------------
