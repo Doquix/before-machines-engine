@@ -347,8 +347,10 @@ def fig(pn, x, y, k, f=1, p='idle', out='pyrrhus26', expr='neutral', look=(0.7, 
         _arm(pn, J, sS, O, f, hand=None)
         el, ha = J['el' + sS], J['ha' + sS]
         s_ = J['sh' + sS]
-        pc = (s_[0] + f * 4, s_[1] + 26)                     # over the left shoulder and upper arm, never the chest centre
-        pn.line([(nk[0] - f * 12, nk[1] + 2), (pc[0] - f * 10, pc[1] - 28)], (96, 64, 38), 3.2)          # telamon
+        # armband round the forearm just below the elbow, telamon over the neck: centred between shoulder and elbow,
+        # covering the left shoulder and upper arm (BM-P002), the forearm leaving from behind its rim to the shaft
+        pc = (lerp(s_[0], el[0], 0.62) + f * 3, lerp(s_[1], el[1], 0.62))
+        pn.line([(nk[0] - f * 14, nk[1] + 4), (pc[0] - f * 14, pc[1] - 26)], (96, 64, 38), 3.4)          # telamon
         mesh_here(pn, M.get('pelta'), pc[0], pc[1], M.rot(-0.3 * f, 0, 0), 0.62, dz=-30)
         wrap_grip(pn, ha, axis, f, O)
     elif 'hasta' in plan:
@@ -378,6 +380,7 @@ def fig(pn, x, y, k, f=1, p='idle', out='pyrrhus26', expr='neutral', look=(0.7, 
     elif held_helmet:
         # upper arm, helmet between the forearm and the ribs, forearm across the helmet's lower edge, hand cupping the rim
         _arm(pn, J, sS, O, f, hand=None, upper_only=True)
+        if O.get('cloak_on'): _cloak_drape(pn, J, sS, O)
         el, ha = J['el' + sS], J['ha' + sS]
         hc = (lerp(el[0], ha[0], 0.45), lerp(el[1], ha[1], 0.45) - 22)
         mesh_here(pn, M.get('pyr_helmet'), hc[0] + f * 2, hc[1] + 10, M.rot(0.6 * f, 0.18, 0.32 * f), 0.6, dz=-14)
@@ -391,7 +394,7 @@ def fig(pn, x, y, k, f=1, p='idle', out='pyrrhus26', expr='neutral', look=(0.7, 
     if rein_to is not None:     # the rein runs from the fist; drawn after so it reads as held
         ha = J['ha' + sS]
         pn.line([ha, rein_to], (60, 34, 26), 2.4)
-    if O.get('cloak_on'): _cloak_drape(pn, J, sS, O)
+    if O.get('cloak_on') and not held_helmet: _cloak_drape(pn, J, sS, O)
     head(pn, J, O, f, p, expr, look, blink, t)
     pn.pop()
     W_ = lambda pt: (x + pt[0] * k, y + pt[1] * k)

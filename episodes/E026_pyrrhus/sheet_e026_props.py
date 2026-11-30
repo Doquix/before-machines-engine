@@ -30,8 +30,17 @@ fig(pn, 120, GY2, K, 1, R.pose('idle', torso=2), 'rleg26a', 'determined', shield
 pn.text(120, GY2 + 30, 'HASTATUS', 20, INK, 'Black')
 fig(pn, 330, GY2, K, 1, R.pose('idle', torso=2), 'rleg26b', 'worried', shield='scutum', spear='hasta', spear_ang=-math.pi / 2 - 0.1)
 pn.text(330, GY2 + 30, 'LEGIONARY B', 20, INK, 'Black')
-fig(pn, 560, GY2, K, 1, R.pose('idle', torso=2, thF=8, thB=-6), 'epi26a', 'determined', shield='pelta', spear='sarissa', sarissa_cut=60)
-pn.text(560, 1196, 'sarissa about 6 m, shortened at the break', 15, MUTED, 'Bold')
+# the phalangite on his own layer, framed: the full length sarissa runs out of the top of his panel (it continues to
+# about 6 m), so nothing crosses the row titles and the spear is never drawn broken
+lay2 = new_layer(); pn2 = Pen(lay2, cam=False)
+fig(pn2, 560, GY2, K, 1, R.pose('idle', torso=2, thF=8, thB=-6), 'epi26a', 'determined', shield='pelta', spear='sarissa')
+from PIL import ImageDraw
+TOP = 712
+ImageDraw.Draw(lay2).rectangle([0, 0, lay2.width, TOP * SS], fill=(0, 0, 0, 0))
+pn.line([(462, TOP), (658, TOP)], MUTED, 2)
+pn.line([(462, TOP), (462, TOP + 26)], MUTED, 2); pn.line([(658, TOP), (658, TOP + 26)], MUTED, 2)
+lay.alpha_composite(lay2)
+pn.text(560, 1196, 'sarissa runs out of frame: about 6 m long', 15, MUTED, 'Bold')
 pn.text(560, GY2 + 30, 'PHALANGITE', 20, INK, 'Black')
 fig(pn, 760, GY2, K, 1, R.pose('idle', torso=2, uaF=60, faF=90), 'friend26', 'happy')
 pn.text(760, GY2 + 30, 'FRIEND', 20, INK, 'Black')
