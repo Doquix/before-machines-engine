@@ -462,3 +462,174 @@ def phalanx_token(pn, x, y, s=1.0, open_side=0.0, shield=True, spear=True, col_h
         bx, by = P_(44, -26)
         emphasis.ghost_rim(pn, bx, by, 30, open_side, col=emphasis.RED, width=4.0, n=12)
     pn.pop()
+
+
+# ---------------- horse (ported from the e023-alesia branch: BM-P012, BM-P060, BM-P074) ----------------
+HORSE = (152, 108, 68); HORSE_D = (116, 80, 50); MANE = (54, 40, 30); HOOF = (60, 48, 40)
+SADDLE = (150, 52, 40); SADDLE_D = (60, 34, 26); FELT = (196, 180, 146)
+
+def smooth(pts, closed=True, n=5):
+    """Catmull Rom resample of a control polygon, for organic outlines (horse, cloth)."""
+    P_ = list(pts); m = len(P_); out = []
+    rng = range(m) if closed else range(m - 1)
+    for i in rng:
+        p0 = P_[(i - 1) % m] if closed or i > 0 else P_[0]
+        p1 = P_[i]; p2 = P_[(i + 1) % m]
+        p3 = P_[(i + 2) % m] if closed or i + 2 < m else P_[-1]
+        for j in range(n):
+            t = j / n; t2 = t * t; t3 = t2 * t
+            out.append(tuple(0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2
+                                    + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3) for k in (0, 1)))
+    if not closed: out.append(P_[-1])
+    return out
+
+def _taper(pn, pts, w0, w1, col, outline=2.6):
+    """Tapered limb through a polyline: width w0 at the start to w1 at the end, rounded joints."""
+    L_ = len(pts)
+    left, right = [], []
+    for i, (x, y) in enumerate(pts):
+        a = pts[max(0, i - 1)]; b = pts[min(L_ - 1, i + 1)]
+        tx, ty = b[0] - a[0], b[1] - a[1]; Ln = math.hypot(tx, ty) or 1
+        nx, ny = -ty / Ln, tx / Ln
+        w = lerp(w0, w1, i / (L_ - 1)) / 2
+        left.append((x + nx * w, y + ny * w)); right.append((x - nx * w, y - ny * w))
+    pn.poly(left + right[::-1], fill=col, outline=INK, width=outline)
+
+def _seg_pts(p0, angs, lens, f):
+    pts = [p0]
+    for a, l in zip(angs, lens):
+        r = math.radians(a); x, y = pts[-1]
+        pts.append((x + f * math.sin(r) * l, y + math.cos(r) * l))
+    return pts
+
+def horse(pn, x, y, k, f=1, ph=0.0, gallop=1.0, saddle=True, rider_far=None, rider_near=None, col=HORSE, hl_saddle=0.0,
+          stirrup=True, reins_to=None, head_a=0.0, stirrup_at=None, saddle_type='steppe'):
+    """Small Mongol steppe horse (about 13 hands, about 130 cm at the withers) in a gallop (gallop 0 stands square).
+    Wooden frame saddle with a high narrow pommel and lower cantle over a felt pad, short iron stirrups, bridle with bit.
+    rider_far / rider_near(pn) draw between the layers. Returns the seat and stirrup points (world)."""
+    pn.push(x, y, k)
+    g = gallop
+    w2 = 2 * math.pi
+    bob = -9 * g * (0.5 + 0.5 * math.sin(w2 * ph - 0.4))
+    pitch = math.radians(5 * g * math.sin(w2 * ph + 0.9))
+    def R(px, py, cx=0.0, cy=-160.0):
+        dx, dy = px - cx, py - cy
+        ca, sa = math.cos(pitch), math.sin(pitch)
+        X_ = cx + dx * ca - dy * sa; Y_ = cy + dx * sa + dy * ca + bob
+        return (X_ * f, Y_)
+    cd = shade(col, 0.24)
+    def leg(kind, o, colr):
+        u = w2 * (ph + o)
+        sw = math.sin(u) * g                      # + forward reach, - pushed back
+        fold = g * max(0.0, math.cos(u)) ** 1.5   # folding while it swings forward
+        if kind == 'hind':
+            p0 = R(-78, -150)
+            angs = [24 + 26 * sw, -24 - 34 * fold + 14 * sw, 6 + 40 * fold + 10 * sw, 24 + 30 * fold]
+            pts = _seg_pts(p0, angs, (50, 50, 46, 16), f)
+            ws = (46, 24, 14, 13)
+        else:
+            p0 = R(74, -146)
+            angs = [-8 + 30 * sw, 2 + 26 * sw + 70 * fold, 2 + 26 * sw + 40 * fold, 26 + 20 * fold]
+            pts = _seg_pts(p0, angs, (34, 52, 44, 16), f)
+            ws = (40, 22, 13, 13)
+        # ground contact: lift the whole leg so the hoof never sinks below the ground
+        _taper(pn, pts[:3], ws[0], ws[1], colr)
+        _taper(pn, pts[1:4], ws[1], ws[2], colr)
+        _taper(pn, pts[3:5], ws[2], ws[3], colr, 2.2)
+        hx3, hy3 = pts[-1]; a_ = math.radians(angs[-1])
+        pn.poly([(hx3 - 7, hy3 - 3), (hx3 + 7, hy3 - 3), (hx3 + 9, hy3 + 8), (hx3 - 9, hy3 + 8)], fill=HOOF, outline=INK, width=2)
+        pn.circ(pts[3][0], pts[3][1], ws[2] * 0.62, fill=colr)     # fetlock
+        return pts[-1]
+    # far legs
+    leg('hind', 0.0, cd); leg('fore', 0.42, cd)
+    if rider_far: rider_far(pn)
+    # tail: long, flowing back in the gallop
+    sw_ = math.sin(w2 * ph) * 8 * g
+    tail = smooth([R(-112, -196), R(-150, -188 + sw_ - 20 * g), R(-186, -150 + sw_ - 30 * g), R(-200, -104 + sw_ - 30 * g),
+                   R(-176, -112 + sw_ - 20 * g), R(-150, -150), R(-120, -176)], True, 5)
+    pn.poly(tail, fill=MANE, outline=INK, width=2.6)
+    # body, neck and head in one smooth outline
+    ha = head_a + 6 * g * math.sin(w2 * ph + 2.0)
+    def Hd(px, py):   # head and upper neck nod about the neck base
+        a = math.radians(ha); cx, cy = 60, -200
+        dx, dy = px - cx, py - cy
+        return R(cx + dx * math.cos(a) - dy * math.sin(a), cy + dx * math.sin(a) + dy * math.cos(a))
+    outline_ = [R(-118, -196), R(-92, -212), R(-50, -210), R(-6, -200), R(40, -208), Hd(70, -222), Hd(98, -250), Hd(124, -282),
+                Hd(140, -290), Hd(156, -280), Hd(184, -246), Hd(204, -226), Hd(210, -208), Hd(198, -198), Hd(174, -202),
+                Hd(150, -214), Hd(134, -236), Hd(124, -222), R(112, -186), R(110, -154), R(98, -118), R(60, -102), R(0, -98),
+                R(-56, -104), R(-96, -124), R(-124, -160)]
+    body = smooth(outline_, True, 6)
+    pn.poly(body, fill=col, outline=INK, width=3)
+    # shading: belly and under the neck, lit back line
+    pn.poly(smooth([R(-96, -132), R(-56, -116), R(0, -110), R(60, -114), R(94, -126), R(60, -130), R(0, -126), R(-56, -130)], True, 4),
+            fill=shade(col, 0.16))
+    pn.line(smooth([R(-84, -204), R(-40, -204), R(0, -194), R(36, -200)], False, 5), light(col, 0.3), 2.6, caps=False)
+    pn.line(smooth([R(-70, -190), R(-96, -170), R(-104, -140)], False, 4), shade(col, 0.2), 2.2, caps=False)   # hip line
+    pn.line(smooth([R(92, -190), R(84, -160), R(88, -134)], False, 4), shade(col, 0.2), 2.2, caps=False)       # shoulder
+    # ear, eye, nostril, mouth
+    pn.poly([Hd(128, -286), Hd(128, -310), Hd(142, -290)], fill=col, outline=INK, width=2.4)
+    pn.circ(*Hd(160, -262), 4.2, fill=INK); pn.circ(*Hd(158.5, -263.5), 1.3, fill=WHITE)
+    pn.ell(*Hd(201, -220), 3.2, 2.2, fill=shade(col, 0.55))
+    pn.line([Hd(196, -205), Hd(206, -207)], INK, 2, caps=False)
+    # mane: thick, upright, dark
+    mn = []
+    for i in range(9):
+        t_ = i / 8
+        bx, by = lerp(44, 128, t_), lerp(-208, -286, t_) - 6 * math.sin(t_ * math.pi)
+        mn.append(Hd(bx - 4, by - 14 - 4 * (i % 2)))
+    pn.poly([Hd(40, -204)] + mn + [Hd(134, -284), Hd(120, -262), Hd(82, -226)], fill=MANE, outline=INK, width=2.4)
+    pn.poly([Hd(126, -288), Hd(146, -296), Hd(140, -280)], fill=MANE, outline=INK, width=2)                  # forelock
+    # bridle and bit
+    pn.line([Hd(134, -282), Hd(150, -246), Hd(196, -212)], SADDLE_D, 3.2, caps=False)
+    pn.line([Hd(150, -246), Hd(178, -240)], SADDLE_D, 3.2, caps=False)
+    pn.circ(*Hd(196, -212), 3.6, fill=IRON, outline=INK, width=1.4)
+    seat = R(8, -216)
+    if saddle and saddle_type == 'horned':
+        # E023 (BM-P060): Celtic four horned saddle on a cloth: two horns at the front leaning out over the thighs, two at
+        # the back; no stirrups (not used in Europe until centuries later)
+        sc = lerpc((120, 84, 52), AMBER, hl_saddle) if hl_saddle else (120, 84, 52)
+        pn.poly(smooth([R(-50, -204), R(54, -208), R(60, -166), R(-54, -162)], True, 3), fill=(150, 60, 44), outline=INK, width=2.4)
+        pn.line([R(-48, -170), R(56, -172)], (220, 190, 120), 3, caps=False)                                   # cloth border
+        pn.line([R(30, -172), R(36, -110)], SADDLE_D, 6, caps=False)                                           # girth
+        pn.poly(smooth([R(-36, -206), R(40, -208), R(44, -196), R(-38, -194)], True, 3), fill=sc, outline=INK, width=2.4)
+        for hx_, lean in ((34, 10), (-30, -10)):
+            pn.poly([R(hx_ - 6, -206), R(hx_ + lean - 4, -236), R(hx_ + lean + 6, -238), R(hx_ + 8, -206)], fill=sc, outline=INK, width=2.4)
+            pn.circ(*R(hx_ + lean + 1, -238), 4.4, fill=(196, 150, 72), outline=INK, width=1.4)
+        pn.line([R(-20, -214), R(26, -214)], shade(sc, 0.4), 4, caps=False)
+    elif saddle:
+        sc = lerpc(SADDLE, AMBER, hl_saddle) if hl_saddle else SADDLE
+        pn.poly(smooth([R(-44, -204), R(50, -208), R(56, -170), R(-48, -166)], True, 3), fill=FELT, outline=INK, width=2.4)
+        pn.line([R(32, -172), R(38, -110)], SADDLE_D, 6, caps=False)                                           # girth
+        pn.poly([R(-30, -210), R(38, -212), R(42, -200), R(-32, -198)], fill=sc, outline=INK, width=2.4)      # side bars
+        pn.poly([R(28, -208), R(32, -242), R(44, -244), R(46, -208)], fill=sc, outline=INK, width=2.4)        # high pommel
+        pn.poly([R(-32, -206), R(-34, -228), R(-22, -230), R(-18, -208)], fill=sc, outline=INK, width=2.4)    # lower cantle
+        pn.line([R(-20, -216), R(30, -216)], shade(sc, 0.4), 4, caps=False)
+    if reins_to is not None:
+        rt = ((reins_to[0] - x) / k, (reins_to[1] - y) / k)
+        pn.line([Hd(196, -212), Hd(150, -228), rt], SADDLE_D, 2.4, caps=False)
+    # near legs over the body
+    leg('hind', 0.10, col); leg('fore', 0.55, col)
+    st_ = None
+    if saddle and stirrup and saddle_type != 'horned':
+        st_ = R(22, -156) if stirrup_at is None else (stirrup_at[0], stirrup_at[1] + 4)
+        pn.line([R(6, -208), st_], SADDLE_D, 3.2, caps=False)
+        pn.poly([(st_[0] - 9, st_[1]), (st_[0] + 9, st_[1]), (st_[0] + 6, st_[1] + 11), (st_[0] - 6, st_[1] + 11)], outline=INK, width=3)
+        pn.line([(st_[0] - 8, st_[1] + 11), (st_[0] + 8, st_[1] + 11)], IRON, 4, caps=False)
+    if rider_near: rider_near(pn)
+    pn.pop()
+    sx, sy = seat
+    return dict(seat=(x + sx * k, y + sy * k), stirrup=(x + st_[0] * k, y + st_[1] * k) if st_ else None, bob=bob)
+
+
+
+# ======================================================================================================
+# E023 Caesar's double walls at Alesia, 52 BC (BM-P054 to BM-P059, BM-P063): the siege line in section and elevation,
+# timber towers, cippi, lilia, stimuli, dolabra, wicker basket, folding camp stool. Sizes in metres times s (px per m),
+# Roman foot (pes) = 0.296 m. Light from screen right.
+
+def _grain(pn, a, b, col, n=2, seed=0):
+    rnd = random.Random(seed)
+    for i in range(n):
+        o = rnd.uniform(-0.3, 0.3)
+        pn.line([(lerp(a[0], b[0], 0.1) + o * 4, lerp(a[1], b[1], 0.1)), (lerp(a[0], b[0], 0.9) + o * 4, lerp(a[1], b[1], 0.9))], col, 1.1, caps=False)
+
